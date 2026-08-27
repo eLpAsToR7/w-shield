@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/filter_list.dart';
 
@@ -24,6 +25,19 @@ class FilterListRepository extends ChangeNotifier {
   bool busy = false;
   String? status;
   DateTime? lastRefresh;
+  SharedPreferences? _prefs;
+
+  /// Listes groupées par catégorie, dans l'ordre d'affichage.
+  Map<String, List<FilterList>> get byCategory {
+    final map = <String, List<FilterList>>{};
+    for (final l in lists) {
+      (map[l.category] ??= []).add(l);
+    }
+    return {
+      for (final c in FilterList.categoriesOrder)
+        if (map[c] != null) c: map[c]!,
+    };
+  }
 
   Duration refreshInterval = const Duration(hours: 24);
   Timer? _timer;
@@ -61,6 +75,8 @@ class FilterListRepository extends ChangeNotifier {
   }
 
   Future<void> _bootstrap() async {
+    _prefs = await SharedPreferences.getInstance();
+    _restoreState();
     final dirPath = (await _dir).path;
     final hostsPath = '$dirPath/compiled_hosts.txt';
     final cosmeticPath = '$dirPath/compiled_cosmetic.json';
@@ -115,6 +131,79 @@ class FilterListRepository extends ChangeNotifier {
 
   Future<void> toggle(FilterList list, bool value) async {
     list.enabled = value;
+    _saveState();
+    notifyListeners();
+    if (value) {
+      await refreshAll(); // télécharge si besoin
+    } else {
+      await compile();
+    }
+  }
+
+  // --- Persistance de l'état (activé/désactivé + listes perso) ---
+
+  void _restoreState() {
+    final p = _prefs;
+    if (p == null) return;
+    // listes personnalisées
+    final raw = p.getString('custom_lists');
+    if (raw != null) {
+      try {
+        for (final e in (jsonDecode(raw) as List)) {
+          lists.add(
+              FilterList.fromCustomJson((e as Map).cast<String, dynamic>()));
+        }
+      } catch (_) {}
+    }
+    // état activé
+    final disabled = p.getStringList('lists_disabled')?.toSet() ?? {};
+    final enabled = p.getStringList('lists_enabled')?.toSet() ?? {};
+    for (final l in lists) {
+      if (disabled.contains(l.id)) l.enabled = false;
+      if (enabled.contains(l.id)) l.enabled = true;
+    }
+  }
+
+  void _saveState() {
+    final p = _prefs;
+    if (p == null) return;
+    p.setStringList(
+        'lists_disabled', [for (final l in lists) if (!l.enabled) l.id]);
+    p.setStringList(
+        'lists_enabled', [for (final l in lists) if (l.enabled) l.id]);
+    p.setString(
+      'custom_lists',
+      jsonEncode([for (final l in lists.where((l) => l.custom)) l.toJson()]),
+    );
+  }
+
+  /// Ajoute une liste personnalisée (URL) et la compile.
+  Future<String?> addCustomList(String name, String url) async {
+    final u = url.trim();
+    if (!u.startsWith('http')) return 'URL invalide (doit commencer par http)';
+    if (lists.any((l) => l.url == u)) return 'Cette liste est déjà présente';
+    final list = FilterList(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim().isEmpty ? Uri.parse(u).host : name.trim(),
+      description: 'Liste personnalisée',
+      url: u,
+      category: 'Personnalisées',
+      custom: true,
+      enabled: true,
+    );
+    lists.add(list);
+    _saveState();
+    notifyListeners();
+    await refreshAll();
+    return null;
+  }
+
+  Future<void> removeCustomList(String id) async {
+    lists.removeWhere((l) => l.id == id);
+    _saveState();
+    final dir = await _dir;
+    final f = File('${dir.path}/$id.raw');
+    if (await f.exists()) await f.delete();
     notifyListeners();
     await compile();
   }
