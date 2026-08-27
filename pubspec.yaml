@@ -44,7 +44,7 @@ flutter_native_splash:
   image: assets/brand/wkd_logo.png
   android_12:
     color: "#081B3A"
-    image: assets/brand/wkd_logo.png
+    image: assets/brand/wkd_emblem.png
   android: true
   ios: false
   web: false
