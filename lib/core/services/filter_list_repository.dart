@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -14,8 +15,8 @@ import '../models/filter_list.dart';
 ///  - `compiled_hosts.txt`     : un domaine par ligne -> moteur DNS natif.
 ///  - `compiled_cosmetic.json` : règles de masquage d'éléments -> navigateur intégré.
 ///
-/// Garde aussi une copie en mémoire (`_blockedDomains`) pour que le navigateur
-/// intégré puisse bloquer des requêtes même VPN éteint.
+/// Tout le parsing lourd (des dizaines de milliers de lignes) tourne dans un
+/// `Isolate` pour ne jamais bloquer l'interface.
 class FilterListRepository extends ChangeNotifier {
   static const _channel = MethodChannel('adsblocker/vpn');
 
@@ -28,7 +29,7 @@ class FilterListRepository extends ChangeNotifier {
   Timer? _timer;
 
   // --- État en mémoire pour le navigateur intégré ---
-  final Set<String> _blockedDomains = {};
+  Set<String> _blockedDomains = {};
   List<String> _genericHiding = const [];
   Map<String, List<String>> _specificHiding = const {};
 
@@ -60,37 +61,48 @@ class FilterListRepository extends ChangeNotifier {
   }
 
   Future<void> _bootstrap() async {
-    final dir = await _dir;
-    final compiled = File('${dir.path}/compiled_hosts.txt');
+    final dirPath = (await _dir).path;
+    final hostsPath = '$dirPath/compiled_hosts.txt';
+    final cosmeticPath = '$dirPath/compiled_cosmetic.json';
+    final compiled = File(hostsPath);
+    final cosmeticSeed =
+        await rootBundle.loadString('assets/filters/cosmetic.txt');
 
     if (!await compiled.exists()) {
+      // Amorce hors-ligne : liste de secours embarquée.
       final seed = await rootBundle.loadString('assets/filters/seed_hosts.txt');
-      final domains = const LineSplitter()
-          .convert(seed)
-          .map(parseHostLine)
-          .whereType<String>()
-          .toSet();
-      await compiled.writeAsString(domains.join('\n'));
-      _blockedDomains
-        ..clear()
-        ..addAll(domains);
-      await _pushHosts(compiled.path);
+      _blockedDomains = await Isolate.run(() {
+        final s = const LineSplitter()
+            .convert(seed)
+            .map(FilterListRepository.parseHostLine)
+            .whereType<String>()
+            .toSet();
+        File(hostsPath).writeAsStringSync(s.join('\n'));
+        return s;
+      });
+      _genericHiding = _seedCosmetic(cosmeticSeed);
+      await _pushHosts(hostsPath);
     } else {
-      _blockedDomains
-        ..clear()
-        ..addAll(const LineSplitter()
-            .convert(await compiled.readAsString())
-            .where((l) => l.isNotEmpty));
-      await _pushHosts(compiled.path);
+      final hasCosmetic = await File(cosmeticPath).exists();
+      final res = await Isolate.run(() => _loadCaches(
+            hostsPath,
+            hasCosmetic ? cosmeticPath : null,
+            cosmeticSeed,
+          ));
+      _blockedDomains = res.blocked;
+      _genericHiding = res.generic;
+      _specificHiding = res.specific;
       lastRefresh = await compiled.lastModified();
+      await _pushHosts(hostsPath);
     }
-
-    await _loadCosmeticCache();
 
     final stale = lastRefresh == null ||
         DateTime.now().difference(lastRefresh!) >= refreshInterval;
-    if (stale) await refreshAll();
-    notifyListeners();
+    if (stale) {
+      await refreshAll();
+    } else {
+      notifyListeners();
+    }
   }
 
   Future<void> _pushHosts(String path) async {
@@ -139,91 +151,42 @@ class FilterListRepository extends ChangeNotifier {
     list.lastUpdated = DateTime.now();
   }
 
-  /// Recompile hosts + cosmétique à partir de toutes les listes activées.
+  /// Recompile hosts + cosmétique — le gros du travail est fait dans un isolate.
   Future<void> compile() async {
     final dir = await _dir;
-    final domains = <String>{};
-    final generic = <String>{};
-    final specific = <String, Set<String>>{};
-
-    // Règles cosmétiques génériques livrées avec l'app.
-    generic.addAll(const LineSplitter()
-        .convert(await rootBundle.loadString('assets/filters/cosmetic.txt'))
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty && !l.startsWith('#')));
-
-    for (final list in lists.where((l) => l.enabled)) {
-      final file = File('${dir.path}/${list.id}.raw');
-      if (!await file.exists()) continue;
-      int count = 0;
-      await for (final line in file
-          .openRead()
-          .transform(const SystemEncoding().decoder)
-          .transform(const LineSplitter())) {
-        final host = parseHostLine(line);
-        if (host != null) {
-          if (domains.add(host)) count++;
-          continue;
-        }
-        _parseCosmeticLine(line, generic, specific);
-      }
-      list.ruleCount = count;
-    }
-
-    // hosts
-    final out = File('${dir.path}/compiled_hosts.txt');
-    await out.writeAsString(domains.join('\n'));
-    _blockedDomains
-      ..clear()
-      ..addAll(domains);
-    await _pushHosts(out.path);
-
-    // URLs pour le worker de mise à jour en arrière-plan (natif).
-    await File('${dir.path}/sources.txt').writeAsString(
-      lists.where((l) => l.enabled).map((l) => l.url).join('\n'),
+    final cosmeticSeed =
+        await rootBundle.loadString('assets/filters/cosmetic.txt');
+    final enabled = lists.where((l) => l.enabled).toList();
+    final input = _CompileInput(
+      dirPath: dir.path,
+      ids: [for (final l in enabled) l.id],
+      urls: [for (final l in enabled) l.url],
+      cosmeticSeed: cosmeticSeed,
     );
 
-    // cosmétique
-    _genericHiding = generic.toList(growable: false);
-    _specificHiding = {
-      for (final e in specific.entries) e.key: e.value.toList(growable: false)
-    };
-    await File('${dir.path}/compiled_cosmetic.json').writeAsString(jsonEncode({
-      'generic': _genericHiding,
-      'specific': _specificHiding,
-    }));
+    final r = await Isolate.run(() => _compileWorker(input));
 
+    _blockedDomains = r.blocked;
+    _genericHiding = r.generic;
+    _specificHiding = r.specific;
+    for (final l in lists) {
+      final c = r.ruleCounts[l.id];
+      if (c != null) l.ruleCount = c;
+    }
+    await _pushHosts('${dir.path}/compiled_hosts.txt');
     notifyListeners();
   }
 
-  Future<void> _loadCosmeticCache() async {
-    final dir = await _dir;
-    final f = File('${dir.path}/compiled_cosmetic.json');
-    try {
-      if (await f.exists()) {
-        final m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        _genericHiding = (m['generic'] as List).cast<String>();
-        _specificHiding = (m['specific'] as Map).map(
-          (k, v) => MapEntry(k as String, (v as List).cast<String>()),
-        );
-        return;
-      }
-    } catch (e) {
-      debugPrint('cache cosmétique illisible: $e');
-    }
-    // fallback : au moins les génériques embarquées
-    _genericHiding = const LineSplitter()
-        .convert(await rootBundle.loadString('assets/filters/cosmetic.txt'))
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty && !l.startsWith('#'))
-        .toList();
-  }
+  static List<String> _seedCosmetic(String seed) => const LineSplitter()
+      .convert(seed)
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty && !l.startsWith('#'))
+      .toList(growable: false);
 
   // ---------------------------------------------------------------------------
   //  API pour le navigateur intégré
   // ---------------------------------------------------------------------------
 
-  /// Vrai si `host` (ou un parent) est dans les listes.
   bool isHostBlocked(String host) {
     var h = host.toLowerCase();
     if (_blockedDomains.contains(h)) return true;
@@ -235,7 +198,6 @@ class FilterListRepository extends ChangeNotifier {
     return false;
   }
 
-  /// Feuille de style de masquage à injecter pour `host`.
   String hidingCssFor(String host) {
     final selectors = <String>{..._genericHiding};
     var h = host.toLowerCase();
@@ -250,39 +212,31 @@ class FilterListRepository extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  //  Parsing
+  //  Parsing (statique, réutilisé côté isolate)
   // ---------------------------------------------------------------------------
 
-  /// Formats hosts (`0.0.0.0 domain`), Adblock réseau (`||domain^`), domaine brut.
   static String? parseHostLine(String raw) {
     var line = raw.trim();
     if (line.isEmpty || line.startsWith('#') || line.startsWith('!')) return null;
     if (line.contains('##') || line.contains('#@#') || line.contains('#?#')) {
-      return null; // règle cosmétique, pas réseau
+      return null;
     }
-
     if (line.startsWith('||')) {
-      // On ne garde que les règles "domaine pur" : ||dom^ éventuellement avec options.
       final caret = line.indexOf(RegExp(r'[\^\/\$\*]'));
       final body = line.substring(2, caret == -1 ? line.length : caret);
       return _sanitize(body);
     }
-
     final parts = line.split(RegExp(r'\s+'));
     if (parts.length >= 2 &&
         (parts[0] == '0.0.0.0' || parts[0] == '127.0.0.1' || parts[0] == '::')) {
       return _sanitize(parts[1]);
     }
-
     if (!line.contains(' ') && line.contains('.') && !line.contains('/')) {
       return _sanitize(line);
     }
     return null;
   }
 
-  /// Ligne EasyList cosmétique : `##sel` (générique) ou `dom1,dom2##sel`.
-  /// On ignore les exceptions (`#@#`), les scriptlets (`##+js(`) et le
-  /// procédural (`:has-text`, `:-abp-`, `:matches-`, …).
   static void _parseCosmeticLine(
     String raw,
     Set<String> generic,
@@ -290,35 +244,121 @@ class FilterListRepository extends ChangeNotifier {
   ) {
     final line = raw.trim();
     final idx = line.indexOf('##');
-    if (idx == -1) return;
-    if (line.contains('#@#')) return;
-
+    if (idx == -1 || line.contains('#@#')) return;
     final domainsPart = line.substring(0, idx);
-    var selector = line.substring(idx + 2).trim();
+    final selector = line.substring(idx + 2).trim();
     if (selector.isEmpty) return;
     if (selector.startsWith('+js(') || selector.startsWith('^')) return;
     if (RegExp(r':(-abp-|has-text|matches-|min-text-length|watch-attr|upward|xpath)')
         .hasMatch(selector)) {
       return;
     }
-    // sélecteur CSS raisonnable seulement
     if (selector.length > 200 || selector.contains('{')) return;
-
     if (domainsPart.isEmpty) {
       generic.add(selector);
     } else {
       for (final d in domainsPart.split(',')) {
         final dom = d.trim().toLowerCase();
-        if (dom.isEmpty || dom.startsWith('~')) continue; // pas les exclusions
+        if (dom.isEmpty || dom.startsWith('~')) continue;
         (specific[dom] ??= <String>{}).add(selector);
       }
     }
   }
 
   static String? _sanitize(String d) {
-    d = d.toLowerCase().replaceAll(RegExp(r'^\*\.'), '');
-    if (d.isEmpty || d == 'localhost') return null;
-    if (!RegExp(r'^[a-z0-9.\-_]+\.[a-z]{2,}$').hasMatch(d)) return null;
-    return d;
+    final s = d.toLowerCase().replaceAll(RegExp(r'^\*\.'), '');
+    if (s.isEmpty || s == 'localhost') return null;
+    if (!RegExp(r'^[a-z0-9.\-_]+\.[a-z]{2,}$').hasMatch(s)) return null;
+    return s;
   }
+}
+
+// ===========================================================================
+//  Code exécuté dans un Isolate (fonctions top-level, arguments sendables)
+// ===========================================================================
+
+class _CompileInput {
+  final String dirPath;
+  final List<String> ids;
+  final List<String> urls;
+  final String cosmeticSeed;
+  const _CompileInput({
+    required this.dirPath,
+    required this.ids,
+    required this.urls,
+    required this.cosmeticSeed,
+  });
+}
+
+class _Compiled {
+  final Set<String> blocked;
+  final List<String> generic;
+  final Map<String, List<String>> specific;
+  final Map<String, int> ruleCounts;
+  const _Compiled(this.blocked, this.generic, this.specific, this.ruleCounts);
+}
+
+_Compiled _compileWorker(_CompileInput inp) {
+  final domains = <String>{};
+  final generic = <String>{};
+  final specific = <String, Set<String>>{};
+  final counts = <String, int>{};
+
+  generic.addAll(const LineSplitter()
+      .convert(inp.cosmeticSeed)
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty && !l.startsWith('#')));
+
+  for (final id in inp.ids) {
+    final f = File('${inp.dirPath}/$id.raw');
+    if (!f.existsSync()) continue;
+    var count = 0;
+    for (final line in const LineSplitter().convert(f.readAsStringSync())) {
+      final host = FilterListRepository.parseHostLine(line);
+      if (host != null) {
+        if (domains.add(host)) count++;
+        continue;
+      }
+      FilterListRepository._parseCosmeticLine(line, generic, specific);
+    }
+    counts[id] = count;
+  }
+
+  File('${inp.dirPath}/compiled_hosts.txt').writeAsStringSync(domains.join('\n'));
+  File('${inp.dirPath}/sources.txt').writeAsStringSync(inp.urls.join('\n'));
+
+  final genericList = generic.toList(growable: false);
+  final specificMap = {
+    for (final e in specific.entries) e.key: e.value.toList(growable: false)
+  };
+  File('${inp.dirPath}/compiled_cosmetic.json').writeAsStringSync(
+      jsonEncode({'generic': genericList, 'specific': specificMap}));
+
+  return _Compiled(domains, genericList, specificMap, counts);
+}
+
+_Compiled _loadCaches(String hostsPath, String? cosmeticPath, String seed) {
+  final blocked = File(hostsPath)
+      .readAsLinesSync()
+      .where((l) => l.isNotEmpty)
+      .toSet();
+
+  var generic = const LineSplitter()
+      .convert(seed)
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty && !l.startsWith('#'))
+      .toList();
+  var specific = <String, List<String>>{};
+
+  if (cosmeticPath != null) {
+    try {
+      final m = jsonDecode(File(cosmeticPath).readAsStringSync())
+          as Map<String, dynamic>;
+      generic = (m['generic'] as List).cast<String>();
+      specific = (m['specific'] as Map).map(
+        (k, v) => MapEntry(k as String, (v as List).cast<String>()),
+      );
+    } catch (_) {}
+  }
+  return _Compiled(blocked, generic, specific, const {});
 }
