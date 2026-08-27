@@ -1,0 +1,8 @@
+# Copie ce fichier en  android/key.properties  et remplis les valeurs.
+# NE JAMAIS versionner key.properties ni le .jks (déjà dans .gitignore).
+#
+# storeFile : chemin RELATIF au dossier android/app/  -> ../ pointe vers android/
+storePassword=TON_MOT_DE_PASSE
+keyPassword=TON_MOT_DE_PASSE
+keyAlias=wshield
+storeFile=../wshield-release.jks
