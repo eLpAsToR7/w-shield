@@ -1,0 +1,57 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Générer le scaffolding Android
+        run: |
+          flutter create --org com.adsblocker --project-name adsblocker --platforms=android .
+          rm -rf android/app/src/main/kotlin/com/adsblocker/adsblocker
+          git checkout -- android/app/src/main/AndroidManifest.xml android/app/src/main/kotlin
+
+      - name: Patcher build.gradle
+        run: |
+          F=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
+          echo "patch $F"
+          if [[ "$F" == *.kts ]]; then
+            sed -i 's/namespace = ".*"/namespace = "com.adsblocker.app"/' "$F"
+            sed -i 's/applicationId = ".*"/applicationId = "com.adsblocker.app"/' "$F"
+            sed -i 's/minSdk = .*/minSdk = 24/' "$F"
+            sed -i 's/targetSdk = .*/targetSdk = 34/' "$F"
+            sed -i 's/^dependencies {/dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.9.1")\n    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")/' "$F"
+          else
+            sed -i 's/namespace ".*"/namespace "com.adsblocker.app"/' "$F"
+            sed -i 's/applicationId ".*"/applicationId "com.adsblocker.app"/' "$F"
+            sed -i 's/minSdkVersion .*/minSdkVersion 24/' "$F"
+            sed -i 's/targetSdkVersion .*/targetSdkVersion 34/' "$F"
+            sed -i 's/^dependencies {/dependencies {\n    implementation "androidx.work:work-runtime-ktx:2.9.1"\n    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"/' "$F"
+          fi
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

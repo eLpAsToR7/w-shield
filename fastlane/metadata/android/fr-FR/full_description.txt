@@ -1,0 +1,21 @@
+AdsBlocker bloque les publicités, les traqueurs et les domaines de spam dans
+toutes les applications et tous les navigateurs, sans root.
+
+Il utilise un VPN local : aucune donnée n'est envoyée à un serveur tiers, le
+tunnel sert uniquement à filtrer les requêtes DNS directement sur l'appareil.
+
+Fonctionnalités :
+• Blocage DNS à partir de listes libres (StevenBlack, OISD, AdGuard, EasyPrivacy)
+• Capture des résolveurs DNS codés en dur dans certaines applications
+• Blocage optionnel de tout le trafic IPv6 (anti-fuite DNS)
+• Choix du résolveur amont (Cloudflare, Quad9, AdGuard, FDN…)
+• Exclusion d'applications individuelles
+• Navigateur intégré avec masquage cosmétique des blocs publicitaires et
+  suppression automatique des bannières cookies
+• Journal des requêtes en temps réel et statistiques sur 24 h
+• Tuile Réglages rapides, démarrage automatique au boot
+• Mise à jour automatique des listes en arrière-plan
+
+Limites : sans root, le contenu à l'intérieur des connexions HTTPS des autres
+applications n'est pas filtré ; le DNS chiffré (DoH/DoT) d'une autre application
+peut contourner le filtre.

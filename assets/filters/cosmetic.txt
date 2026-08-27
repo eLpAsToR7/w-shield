@@ -1,0 +1,46 @@
+# Sélecteurs CSS génériques de masquage pour le navigateur intégré.
+# Un sélecteur par ligne. Conservateur : cible des classes/ids d'annonces
+# très répandus, sans casser la mise en page des sites.
+# (Les règles spécifiques par domaine sont extraites d'EasyList au téléchargement.)
+
+[id^="google_ads_"]
+[id^="div-gpt-ad"]
+[id^="ad-slot"]
+[id^="ad_slot"]
+[id^="ad-position-"]
+[id*="sponsored"]
+iframe[src*="/ads/"]
+iframe[src*="doubleclick.net"]
+iframe[src*="googlesyndication.com"]
+iframe[src*="/adframe"]
+iframe[id^="google_ads_iframe"]
+ins.adsbygoogle
+.adsbygoogle
+.ad-banner
+.ad-container
+.ad-wrapper
+.ad-placeholder
+.ad-slot
+.ad-unit
+.ad-region
+.advert
+.advertisement
+.advertising
+.sponsored-content
+.sponsored-post
+.promoted-content
+.native-ad
+.dfp-ad
+.outbrain
+.OUTBRAIN
+.trc_related_container
+.taboola
+[data-taboola]
+[data-ad-slot]
+[data-adunit]
+[aria-label="Advertisement"]
+[aria-label="advertisement"]
+div[class^="ad-"][class*="-slot"]
+div[class$="-advertisement"]
+.newsletter-signup-modal
+.paywall-overlay

@@ -1,0 +1,273 @@
+package com.adsblocker.app.vpn
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import com.adsblocker.app.MainActivity
+import com.adsblocker.app.VpnBus
+import com.adsblocker.app.filter.BlocklistEngine
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.OutputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
+
+/**
+ * VpnService qui n'intercepte que le trafic DNS (port 53) et le filtre
+ * localement. Aucune donnée ne sort vers un serveur tiers ; les requêtes
+ * autorisées sont relayées vers l'upstream via un socket `protect()`é.
+ *
+ * Routes captées par le tun :
+ *  - le DNS virtuel `10.111.0.2` annoncé aux apps ;
+ *  - les IP des résolveurs publics courants (apps qui codent leur DNS en dur) ;
+ *  - tout l'IPv6 si `blockIpv6` (les paquets v6 sont simplement jetés).
+ */
+class AdVpnService : VpnService() {
+
+    companion object {
+        private const val TAG = "AdVpnService"
+        const val ACTION_START = "com.adsblocker.app.START"
+        const val ACTION_STOP = "com.adsblocker.app.STOP"
+
+        private const val TUN_ADDRESS = "10.111.0.1"
+        private const val TUN_ADDRESS6 = "fd00:1:1:1::1"
+        private const val TUN_DNS = "10.111.0.2"
+        private const val NOTIF_CHANNEL = "vpn_status"
+        private const val NOTIF_ID = 42
+
+        /** Résolveurs publics souvent codés en dur dans les apps / SmartTV. */
+        private val PUBLIC_DNS = listOf(
+            "8.8.8.8", "8.8.4.4",              // Google
+            "1.1.1.1", "1.0.0.1",              // Cloudflare
+            "9.9.9.9", "149.112.112.112",      // Quad9
+            "208.67.222.222", "208.67.220.220",// OpenDNS
+            "94.140.14.14", "94.140.15.15",    // AdGuard
+            "76.76.2.0", "76.76.10.0",         // Control D
+        )
+
+        @Volatile var isRunning = false
+            private set
+
+        @Volatile var upstreamDns = "1.1.1.1"
+        @Volatile var blockIpv6 = true
+        @Volatile var excludedApps: List<String> = emptyList()
+
+        private val engine = BlocklistEngine()
+
+        fun reloadBlocklist(path: String?) = engine.loadFromFile(path)
+        fun setUserRules(allow: List<String>, block: List<String>) =
+            engine.setUserRules(allow, block)
+    }
+
+    private var tun: ParcelFileDescriptor? = null
+    private var reader: Thread? = null
+    private var pool: ThreadPoolExecutor? = null
+    private val writeLock = Any()
+    @Volatile private var stopping = false
+
+    private val blocked = AtomicLong()
+    private val allowed = AtomicLong()
+    private val queries = AtomicLong()
+    private val dropped = AtomicLong()
+    private var startedAt = 0L
+
+    private val stats by lazy { com.adsblocker.app.StatsStore.get(this) }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> { stopVpn(); return START_NOT_STICKY }
+            else -> startVpn()
+        }
+        return START_STICKY
+    }
+
+    private fun startVpn() {
+        if (isRunning) return
+        stopping = false
+        startedAt = System.currentTimeMillis()
+        blocked.set(0); allowed.set(0); queries.set(0); dropped.set(0)
+
+        if (engine.size == 0) {
+            engine.loadFromFile(File(filesDir, "filters/compiled_hosts.txt").path)
+        }
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
+
+        val builder = Builder()
+            .setSession("AdsBlocker")
+            .setMtu(1500)
+            .addAddress(TUN_ADDRESS, 24)
+            .addDnsServer(TUN_DNS)
+            .addRoute(TUN_DNS, 32)
+            .setBlocking(true)
+
+        PUBLIC_DNS.forEach { runCatching { builder.addRoute(it, 32) } }
+
+        if (blockIpv6) {
+            // Capte tout l'IPv6 -> les paquets v6 sont jetés (pas de fuite DNS v6).
+            runCatching {
+                builder.addAddress(TUN_ADDRESS6, 64)
+                builder.addRoute("::", 0)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
+
+        excludedApps.forEach { pkg ->
+            runCatching { builder.addDisallowedApplication(pkg) }
+                .onFailure { Log.w(TAG, "exclusion impossible pour $pkg: ${it.message}") }
+        }
+        // Ne jamais filtrer notre propre trafic (téléchargement des listes).
+        runCatching { builder.addDisallowedApplication(packageName) }
+
+        val fd = builder.establish()
+        if (fd == null) {
+            VpnBus.emitError("Impossible d'établir l'interface VPN")
+            stopSelf()
+            return
+        }
+        tun = fd
+        isRunning = true
+        VpnBus.emitState("on")
+
+        pool = Executors.newFixedThreadPool(8) as ThreadPoolExecutor
+        reader = thread(name = "advpn-reader") { readLoop(fd) }
+        startStatsTicker()
+    }
+
+    private fun readLoop(fd: ParcelFileDescriptor) {
+        val proxy = DnsPacketProxy(
+            engine = engine,
+            protect = { s -> protect(s) },
+            upstreamProvider = { upstreamDns },
+            onResult = { domain, isBlocked ->
+                queries.incrementAndGet()
+                if (isBlocked) {
+                    blocked.incrementAndGet(); stats.onBlocked()
+                } else {
+                    allowed.incrementAndGet(); stats.onAllowed()
+                }
+                VpnBus.emitLog(domain, isBlocked)
+            },
+        )
+
+        val input = FileInputStream(fd.fileDescriptor)
+        val output = FileOutputStream(fd.fileDescriptor)
+        val syncOut = object : OutputStream() {
+            override fun write(b: Int) {}
+            override fun write(b: ByteArray) = synchronized(writeLock) { output.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) =
+                synchronized(writeLock) { output.write(b, off, len) }
+        }
+
+        val buf = ByteArray(32_767)
+        try {
+            while (!stopping) {
+                val n = input.read(buf)
+                if (n <= 0) continue
+
+                // IPv6 : jeté (voir blockIpv6). On ne traite que l'IPv4.
+                if ((buf[0].toInt() ushr 4 and 0xF) != 4) {
+                    dropped.incrementAndGet()
+                    continue
+                }
+
+                val packet = buf.copyOf(n)
+                try {
+                    pool?.execute {
+                        runCatching { proxy.handle(packet, packet.size, syncOut) }
+                            .onFailure { Log.w(TAG, "paquet ignoré: ${it.message}") }
+                    }
+                } catch (_: RejectedExecutionException) {
+                    dropped.incrementAndGet()
+                }
+            }
+        } catch (e: Exception) {
+            if (!stopping) Log.e(TAG, "boucle VPN interrompue", e)
+        } finally {
+            runCatching { input.close() }
+            runCatching { output.close() }
+        }
+    }
+
+    private fun startStatsTicker() {
+        thread(name = "advpn-stats") {
+            var tick = 0
+            while (!stopping) {
+                VpnBus.emitStats(blocked.get(), allowed.get(), queries.get(), startedAt)
+                if (++tick % 30 == 0) stats.flush()
+                try { Thread.sleep(1_000) } catch (_: InterruptedException) { break }
+            }
+        }
+    }
+
+    private fun stopVpn() {
+        if (stopping && !isRunning) return
+        stopping = true
+        isRunning = false
+        pool?.let { p ->
+            p.shutdownNow()
+            runCatching { p.awaitTermination(2, TimeUnit.SECONDS) }
+        }
+        pool = null
+        reader?.interrupt()
+        reader = null
+        runCatching { tun?.close() }
+        tun = null
+        runCatching { stats.flush() }
+        VpnBus.emitStats(blocked.get(), allowed.get(), queries.get(), startedAt)
+        VpnBus.emitState("off")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onRevoke() { stopVpn() }
+    override fun onDestroy() { stopVpn(); super.onDestroy() }
+
+    private fun buildNotification(): Notification {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel(NOTIF_CHANNEL, "Protection", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stop = PendingIntent.getService(
+            this, 1,
+            Intent(this, AdVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return Notification.Builder(this, NOTIF_CHANNEL)
+            .setContentTitle("AdsBlocker actif")
+            .setContentText("Filtrage DNS des publicités et traqueurs")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentIntent(open)
+            .addAction(
+                Notification.Action.Builder(
+                    null as android.graphics.drawable.Icon?, "Désactiver", stop,
+                ).build()
+            )
+            .setOngoing(true)
+            .build()
+    }
+}
