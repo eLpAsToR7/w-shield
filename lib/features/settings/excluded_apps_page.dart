@@ -90,7 +90,7 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
                               ? const Icon(Icons.android, size: 20)
                               : null,
                           onChanged: (v) {
-                            final next = {...excluded};
+                            final next = <String>{...excluded};
                             if (v == true) {
                               next.add(a.package);
                             } else {

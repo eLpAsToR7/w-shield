@@ -27,6 +27,7 @@ android {
             // TODO: keystore de release (voir SETUP.md §5). Signé avec la clé debug pour l'instant.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
