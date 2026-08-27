@@ -1,0 +1,20 @@
+W-Shield blocks ads, trackers and spam domains across all apps and browsers,
+without root, using a local VPN that only filters DNS queries on the device —
+no data is ever sent to a third-party server.
+
+Features:
+• DNS blocking from free lists (StevenBlack, OISD, AdGuard, EasyPrivacy)
+• Catches hardcoded public resolvers used by some apps
+• Optional full IPv6 blocking (prevents DNS leaks)
+• Configurable upstream resolver (Cloudflare, Quad9, AdGuard, FDN…)
+• Per-app exclusions
+• Built-in browser: cosmetic ad hiding, automatic cookie-banner removal,
+  multiple tabs, history and bookmarks
+• Real-time request log and 24h statistics
+• Quick Settings tile, auto-start on boot
+• Background list updates, in-app updater
+
+Limits: without root, content inside other apps' HTTPS connections is not
+filtered; an app's encrypted DNS (DoH/DoT) can bypass the filter.
+
+Powered by World Konnekt Digital.

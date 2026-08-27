@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:package_info_plus/package_info_plus.dart';
+
 import '../../core/services/settings_service.dart';
+import '../../core/services/update_service.dart';
 import '../../core/vpn_controller.dart';
 import '../allowlist/allowlist_page.dart';
 import 'excluded_apps_page.dart';
@@ -89,11 +92,11 @@ class SettingsPage extends StatelessWidget {
           ),
 
           const _SectionHeader('À propos'),
+          const _UpdateTile(),
           const ListTile(
             title: Text('W-Shield'),
             subtitle: Text(
-                'Filtrage DNS local, sans root. Aucune donnée envoyée à un tiers.\n'
-                'Version 0.3 (dev)'),
+                'Filtrage DNS local, sans root. Aucune donnée envoyée à un tiers.'),
           ),
           const SizedBox(height: 16),
           const _PoweredByWkd(),
@@ -160,6 +163,110 @@ class SettingsPage extends StatelessWidget {
       ),
     );
     if (v != null) s.updateIntervalHours = v;
+  }
+}
+
+class _UpdateTile extends StatefulWidget {
+  const _UpdateTile();
+  @override
+  State<_UpdateTile> createState() => _UpdateTileState();
+}
+
+class _UpdateTileState extends State<_UpdateTile> {
+  final _svc = UpdateService();
+  String _version = '…';
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((i) {
+      if (mounted) setState(() => _version = 'v${i.version} (${i.buildNumber})');
+    });
+  }
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    final rel = await _svc.check();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (rel == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('W-Shield est à jour.')),
+      );
+      return;
+    }
+    _showRelease(rel);
+  }
+
+  void _showRelease(AppRelease r) {
+    showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: Text('Version ${r.version} disponible'),
+        content: SingleChildScrollView(
+          child: Text(r.notes.isEmpty ? 'Nouvelle version.' : r.notes),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: const Text('Plus tard'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dctx);
+              _download(r);
+            },
+            child: Text('Installer${r.sizeLabel.isEmpty ? '' : ' (${r.sizeLabel})'}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _download(AppRelease r) async {
+    final progress = ValueNotifier<double>(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: const Text('Téléchargement…'),
+        content: ValueListenableBuilder<double>(
+          valueListenable: progress,
+          builder: (_, v, __) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(value: v == 0 ? null : v),
+              const SizedBox(height: 8),
+              Text('${(v * 100).round()} %'),
+            ],
+          ),
+        ),
+      ),
+    );
+    try {
+      await _svc.downloadAndInstall(r, onProgress: (v) => progress.value = v);
+      if (mounted) Navigator.of(context).pop(); // ferme le dialog
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Échec : $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: _checking
+          ? const SizedBox(
+              width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.system_update),
+      title: const Text('Vérifier les mises à jour'),
+      subtitle: Text('Version installée : $_version'),
+      onTap: _checking ? null : _check,
+    );
   }
 }
 

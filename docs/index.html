@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W-Shield — Bloqueur de pubs Android</title>
+<style>
+  :root{ --navy:#081B3A; --navy2:#0C2044; --gold:#D6AA48; --gold-l:#F0D080; --ink:#E8ECF6; --dim:#9BA9C4; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--navy);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:48px 20px}
+  .wrap{max-width:560px;width:100%;text-align:center}
+  h1{font-size:2rem;color:var(--gold);letter-spacing:1px;margin-bottom:4px}
+  .tag{color:var(--dim);margin-bottom:32px}
+  .card{background:var(--navy2);border:1px solid #24365c;border-radius:16px;padding:28px;margin-bottom:20px}
+  .ver{color:var(--gold-l);font-weight:700;font-size:1.1rem}
+  .size{color:var(--dim);font-size:.9rem}
+  a.btn{display:inline-block;margin-top:16px;background:var(--gold);color:var(--navy);font-weight:700;
+        text-decoration:none;padding:14px 28px;border-radius:12px}
+  a.btn:active{transform:translateY(1px)}
+  a.alt{color:var(--gold-l);font-size:.9rem;text-decoration:none}
+  .qr{margin:18px auto 0;background:#fff;padding:10px;border-radius:12px;width:200px;height:200px}
+  .qr img{width:100%;height:100%}
+  ul.feat{text-align:left;list-style:none;margin:20px 0 0}
+  ul.feat li{padding:6px 0;color:var(--dim)}
+  ul.feat li::before{content:"✓ ";color:var(--gold)}
+  .warn{font-size:.85rem;color:var(--dim);margin-top:14px}
+  footer{margin-top:32px;color:var(--dim);font-size:.85rem}
+  footer b{color:var(--gold-l)}
+  .err{color:#E5646A}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>W-Shield</h1>
+  <p class="tag">Bloqueur de pubs, traqueurs et spam — Android, sans root</p>
+
+  <div class="card" id="dl">
+    <div class="ver" id="ver">Chargement…</div>
+    <div class="size" id="size"></div>
+    <a class="btn" id="btn" href="#" style="display:none">Télécharger l'APK</a>
+    <div class="qr" id="qrbox" style="display:none"><img id="qr" alt="QR"></div>
+    <p style="margin-top:12px"><a class="alt" id="all" href="#">Autres architectures / historique</a></p>
+    <p class="warn">Après le téléchargement : ouvre le fichier, autorise « installer depuis cette source », installe.</p>
+  </div>
+
+  <div class="card">
+    <ul class="feat">
+      <li>Filtrage DNS local — pubs bloquées dans toutes les apps</li>
+      <li>Navigateur intégré : anti-pub cosmétique + bannières cookies</li>
+      <li>Aucune donnée envoyée à un serveur tiers</li>
+      <li>Mises à jour automatiques intégrées</li>
+    </ul>
+  </div>
+
+  <footer>Propulsé par <b>WORLD KONNEKT DIGITAL</b><br>Connecter • Innover • Transformer</footer>
+</div>
+
+<script>
+  const REPO = "eLpAsToR7/w-shield";
+  const api = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const relPage = `https://github.com/${REPO}/releases`;
+  document.getElementById("all").href = relPage;
+
+  fetch(api, {headers:{Accept:"application/vnd.github+json"}})
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => {
+      const assets = j.assets || [];
+      const arm64 = assets.find(a => a.name.includes("arm64") && a.name.endsWith(".apk"))
+                 || assets.find(a => a.name.endsWith(".apk"));
+      document.getElementById("ver").textContent = "Version " + (j.tag_name || "?");
+      if (!arm64) { document.getElementById("ver").innerHTML += ' — <span class="err">pas d\'APK</span>'; return; }
+      const mb = (arm64.size/1048576).toFixed(1);
+      document.getElementById("size").textContent = arm64.name + " · " + mb + " Mo";
+      const btn = document.getElementById("btn");
+      btn.href = arm64.browser_download_url;
+      btn.style.display = "inline-block";
+      const q = document.getElementById("qrbox");
+      q.style.display = "block";
+      document.getElementById("qr").src =
+        "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" +
+        encodeURIComponent(arm64.browser_download_url);
+    })
+    .catch(e => {
+      document.getElementById("ver").innerHTML =
+        '<span class="err">Aucune release publiée</span>';
+      document.getElementById("size").innerHTML =
+        '<a class="alt" href="'+relPage+'">Voir le dépôt</a>';
+    });
+</script>
+</body>
+</html>

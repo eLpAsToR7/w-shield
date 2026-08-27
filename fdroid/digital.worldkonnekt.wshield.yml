@@ -1,0 +1,54 @@
+# Recette F-Droid — à copier dans fdroiddata/metadata/digital.worldkonnekt.wshield.yml
+# lors de la soumission. Voir docs/FDROID.md.
+
+Categories:
+  - Internet
+  - Security
+License: GPL-3.0-or-later
+AuthorName: World Konnekt Digital
+WebSite: https://elpastor7.github.io/w-shield/
+SourceCode: https://github.com/eLpAsToR7/w-shield
+IssueTracker: https://github.com/eLpAsToR7/w-shield/issues
+Changelog: https://github.com/eLpAsToR7/w-shield/releases
+
+AutoName: W-Shield
+Description: |-
+    W-Shield bloque les publicités, les traqueurs et les domaines de spam dans
+    toutes les applications et navigateurs, sans root, via un VPN local qui ne
+    fait que filtrer les requêtes DNS sur l'appareil — aucune donnée n'est
+    envoyée à un serveur tiers.
+
+    Il fournit aussi un navigateur intégré avec masquage cosmétique des blocs
+    publicitaires et suppression automatique des bannières de consentement aux
+    cookies.
+
+RepoType: git
+Repo: https://github.com/eLpAsToR7/w-shield
+
+Builds:
+  - versionName: 0.4.0
+    versionCode: 4
+    commit: v0.4.0
+    subdir: .
+    sudo:
+      - apt-get update
+      - apt-get install -y clang cmake ninja-build
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    srclibs:
+      - flutter@stable
+    rm:
+      - android/key.properties
+    prebuild:
+      - sed -i -e '/signingConfigs/,/^        }$/d' android/app/build.gradle.kts || true
+    build: |
+      $$flutter$$/bin/flutter config --no-analytics
+      $$flutter$$/bin/flutter pub get
+      $$flutter$$/bin/flutter build apk --release --target-platform android-arm64
+    ndk: r28c
+
+AllowedAPKSigningKeys: PLACEHOLDER_SHA256_DE_TA_CLE
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 0.4.0
+CurrentVersionCode: 4

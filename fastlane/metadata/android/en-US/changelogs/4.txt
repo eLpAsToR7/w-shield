@@ -1,0 +1,5 @@
+- New identity: W-Shield, WORLD KONNEKT DIGITAL colours and shield icon
+- Built-in browser: multiple tabs, history and bookmarks
+- List compilation moved off the UI thread (no more startup freeze)
+- In-app updater (checks GitHub Releases)
+- Real-time log now keeps its history when switching tabs
