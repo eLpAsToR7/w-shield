@@ -33,7 +33,7 @@
 - [x] Anti-bannières cookies (`cookie_zapper.js` : APIs CMP + clic "tout refuser" + masquage)
 - [x] Barre d'URL, navigation, compteur de blocages par page, toggle cosmétique
 - [x] Onglets multiples + historique + favoris
-- [ ] `shouldInterceptRequest` (Android) pour bloquer les sous-ressources, pas seulement les navigations
+- [x] `shouldInterceptRequest` (Android) pour bloquer les sous-ressources (voir Phase 3)
 
 ## « W-Shield au top » — combler l'écart avec RethinkDNS / NetGuard
 - [x] **Phase 1 — DNS chiffré (DoH, RFC 8484)** : client OkHttp + sockets `protect()`, bootstrap
@@ -42,8 +42,10 @@
   (`DNS_BYPASS_ENDPOINTS`), option « Empêcher le contournement du DNS » (défaut ON).
 - [x] **Phase 2 — Listes perso + catégories** : ajout par URL, suppression, état persistant,
   sections par catégorie, 4 listes livrées en plus (URLhaus, Phishing Army, IDCAC, EasyList FR).
-- [ ] **Phase 3 — Blocage des sous-ressources dans le navigateur** : migration
-  `webview_flutter` → `flutter_inappwebview`, `shouldInterceptRequest` / content blockers.
+- [x] **Phase 3 — Blocage des sous-ressources dans le navigateur** : migration
+  `webview_flutter` → `flutter_inappwebview`. `shouldInterceptRequest` bloque scripts,
+  images, pixels, XHR (pas seulement les navigations) ; `shouldOverrideUrlLoading` pour
+  la page principale ; CSS de masquage via `injectCSSCode`, cookies tiers coupés.
 - [ ] **Phase 4 — Durcissement** : DNS-over-QUIC (UDP 853), TCP/53, plus d'IP de résolveurs,
   détection de fuites.
 - [ ] **Phase 5 — VPN « changer de pays » (BYOC WireGuard)** : W-Shield devient client

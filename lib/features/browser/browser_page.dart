@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/services/filter_list_repository.dart';
 import 'browser_store.dart';
 
 const _kHome = 'https://duckduckgo.com/';
 
-/// Navigateur intégré multi-onglets : blocage réseau (listes DNS), masquage
-/// cosmétique, anti-bannières cookies, historique et favoris.
+/// Navigateur intégré multi-onglets. Blocage à trois niveaux :
+///  - navigation principale bloquée si le domaine est sur liste (`shouldOverrideUrlLoading`) ;
+///  - **sous-ressources** (scripts, images, XHR, pixels…) bloquées via
+///    `shouldInterceptRequest` — c'est le vrai apport par rapport au filtrage DNS ;
+///  - masquage cosmétique (CSS) + anti-bannières cookies injectés dans la page.
 class BrowserPage extends StatefulWidget {
   const BrowserPage({super.key});
 
@@ -18,14 +21,17 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _Tab {
-  _Tab(this.id, this.controller);
+  _Tab(this.id);
   final int id;
-  final WebViewController controller;
+  final GlobalKey webViewKey = GlobalKey();
+  final InAppWebViewKeepAlive keepAlive = InAppWebViewKeepAlive();
+  InAppWebViewController? controller;
   String url = _kHome;
   String title = 'Nouvel onglet';
   bool loading = false;
   double progress = 0;
   int blocked = 0;
+  String _cosmeticFor = '';
 }
 
 class _BrowserPageState extends State<BrowserPage> {
@@ -37,6 +43,15 @@ class _BrowserPageState extends State<BrowserPage> {
 
   final _urlCtrl = TextEditingController();
   final _urlFocus = FocusNode();
+
+  static final _blockedResponse = WebResourceResponse(
+    contentType: 'text/plain',
+    contentEncoding: 'utf-8',
+    data: Uint8List(0),
+    statusCode: 204,
+    reasonPhrase: 'Blocked by W-Shield',
+    headers: const {},
+  );
 
   FilterListRepository get _filters => context.read<FilterListRepository>();
   BrowserStore get _store => context.read<BrowserStore>();
@@ -60,43 +75,8 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _addTab({String? url}) {
     final id = _nextId++;
-    final c = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0A0E1A));
-    final tab = _Tab(id, c);
-    c.setNavigationDelegate(NavigationDelegate(
-      onProgress: (p) => _mutate(id, (t) => t.progress = p / 100),
-      onPageStarted: (u) {
-        _mutate(id, (t) {
-          t.loading = true;
-          t.blocked = 0;
-          t.url = u;
-        });
-        if (id == _cur.id) _syncUrlBar(u);
-        _inject(c, u);
-      },
-      onPageFinished: (u) async {
-        final title = (await c.getTitle()) ?? Uri.tryParse(u)?.host ?? u;
-        _mutate(id, (t) {
-          t.loading = false;
-          t.title = title;
-          t.url = u;
-        });
-        if (mounted) _store.addVisit(u, title);
-        _inject(c, u);
-      },
-      onNavigationRequest: (req) {
-        final host = Uri.tryParse(req.url)?.host ?? '';
-        if (host.isNotEmpty && _filters.isHostBlocked(host)) {
-          _mutate(id, (t) => t.blocked++);
-          return NavigationDecision.prevent;
-        }
-        return NavigationDecision.navigate;
-      },
-    ));
-    c.loadRequest(Uri.parse(url ?? _kHome));
     setState(() {
-      _tabs.add(tab);
+      _tabs.add(_Tab(id)..url = url ?? _kHome);
       _active = _tabs.length - 1;
     });
     _syncUrlBar(url ?? _kHome);
@@ -104,8 +84,9 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _closeTab(int index) {
     if (_tabs.length == 1) {
-      // dernier onglet -> on le recycle sur la page d'accueil
-      _tabs[0].controller.loadRequest(Uri.parse(_kHome));
+      _tabs[0].controller?.loadUrl(
+            urlRequest: URLRequest(url: WebUri(_kHome)),
+          );
       return;
     }
     setState(() {
@@ -117,7 +98,7 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _mutate(int id, void Function(_Tab) f) {
     final i = _tabs.indexWhere((t) => t.id == id);
-    if (i == -1) return;
+    if (i == -1 || !mounted) return;
     setState(() => f(_tabs[i]));
   }
 
@@ -126,22 +107,52 @@ class _BrowserPageState extends State<BrowserPage> {
     _urlCtrl.selection = TextSelection.collapsed(offset: u.length);
   }
 
-  Future<void> _inject(WebViewController c, String url) async {
-    final host = Uri.tryParse(url)?.host ?? '';
+  // --- Blocage ------------------------------------------------------------
+
+  /// Sous-ressources : appelée pour CHAQUE requête de la page.
+  Future<WebResourceResponse?> _intercept(
+    int id,
+    WebResourceRequest request,
+  ) async {
+    if (request.isForMainFrame ?? false) return null; // géré par la navigation
+    final host = request.url.host;
+    if (host.isNotEmpty && _filters.isHostBlocked(host)) {
+      _mutate(id, (t) => t.blocked++);
+      return _blockedResponse;
+    }
+    return null;
+  }
+
+  Future<NavigationActionPolicy> _overrideNav(
+    int id,
+    NavigationAction action,
+  ) async {
+    final host = action.request.url?.host ?? '';
+    if (host.isNotEmpty && _filters.isHostBlocked(host)) {
+      _mutate(id, (t) => t.blocked++);
+      return NavigationActionPolicy.CANCEL;
+    }
+    return NavigationActionPolicy.ALLOW;
+  }
+
+  Future<void> _inject(_Tab tab) async {
+    final c = tab.controller;
+    if (c == null) return;
+    final host = Uri.tryParse(tab.url)?.host ?? '';
     if (host.isEmpty) return;
-    if (_cosmetic) {
-      final css = _filters.hidingCssFor(host).replaceAll('`', r'\`');
+    if (_cosmetic && tab._cosmeticFor != host) {
+      final css = _filters.hidingCssFor(host);
       if (css.isNotEmpty) {
-        await c.runJavaScript('''
-          (function(){var id="__wsh_cosmetic";if(document.getElementById(id))return;
-          var s=document.createElement("style");s.id=id;s.textContent=`$css`;
-          (document.head||document.documentElement).appendChild(s);})();''');
+        await c.injectCSSCode(source: css);
+        tab._cosmeticFor = host;
       }
     }
     if (_zapper.isNotEmpty) {
-      await c.runJavaScript(_zapper).catchError((_) {});
+      await c.evaluateJavascript(source: _zapper).catchError((_) => null);
     }
   }
+
+  // --- Barre d'adresse --------------------------------------------------
 
   void _go([String? raw]) {
     final input = (raw ?? _urlCtrl.text).trim();
@@ -151,7 +162,7 @@ class _BrowserPageState extends State<BrowserPage> {
     final uri = looksUrl
         ? Uri.parse(input.startsWith('http') ? input : 'https://$input')
         : Uri.parse('https://duckduckgo.com/?q=${Uri.encodeComponent(input)}');
-    _cur.controller.loadRequest(uri);
+    _cur.controller?.loadUrl(urlRequest: URLRequest(url: WebUri.uri(uri)));
     _urlFocus.unfocus();
   }
 
@@ -210,9 +221,7 @@ class _BrowserPageState extends State<BrowserPage> {
           ? const SizedBox()
           : IndexedStack(
               index: _active,
-              children: [
-                for (final t in _tabs) WebViewWidget(controller: t.controller),
-              ],
+              children: [for (final t in _tabs) _buildWebView(t)],
             ),
       bottomNavigationBar: BottomAppBar(
         height: 54,
@@ -223,15 +232,15 @@ class _BrowserPageState extends State<BrowserPage> {
             IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () async {
-                if (await _cur.controller.canGoBack()) _cur.controller.goBack();
+                final c = _cur.controller;
+                if (c != null && await c.canGoBack()) c.goBack();
               },
             ),
             IconButton(
               icon: const Icon(Icons.arrow_forward),
               onPressed: () async {
-                if (await _cur.controller.canGoForward()) {
-                  _cur.controller.goForward();
-                }
+                final c = _cur.controller;
+                if (c != null && await c.canGoForward()) c.goForward();
               },
             ),
             _TabsButton(count: _tabs.length, onTap: _openTabsSheet),
@@ -244,11 +253,61 @@ class _BrowserPageState extends State<BrowserPage> {
             else
               IconButton(
                   icon: const Icon(Icons.refresh),
-                  onPressed: () => _cur.controller.reload()),
+                  onPressed: () => _cur.controller?.reload()),
             IconButton(icon: const Icon(Icons.add), onPressed: () => _addTab()),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildWebView(_Tab t) {
+    return InAppWebView(
+      key: t.webViewKey,
+      keepAlive: t.keepAlive,
+      initialUrlRequest: URLRequest(url: WebUri(t.url)),
+      initialSettings: InAppWebViewSettings(
+        useShouldOverrideUrlLoading: true,
+        useShouldInterceptRequest: true,
+        javaScriptEnabled: true,
+        transparentBackground: true,
+        incognito: false,
+        thirdPartyCookiesEnabled: false,
+        safeBrowsingEnabled: true,
+        supportZoom: true,
+        mediaPlaybackRequiresUserGesture: true,
+      ),
+      onWebViewCreated: (c) => t.controller = c,
+      shouldOverrideUrlLoading: (c, action) => _overrideNav(t.id, action),
+      shouldInterceptRequest: (c, request) => _intercept(t.id, request),
+      onProgressChanged: (c, p) => _mutate(t.id, (x) => x.progress = p / 100),
+      onLoadStart: (c, uri) {
+        _mutate(t.id, (x) {
+          x.loading = true;
+          x.blocked = 0;
+          x._cosmeticFor = '';
+          if (uri != null) x.url = uri.toString();
+        });
+        if (t.id == _cur.id && uri != null) _syncUrlBar(uri.toString());
+      },
+      onLoadStop: (c, uri) async {
+        final title =
+            (await c.getTitle()) ?? uri?.host ?? uri?.toString() ?? '';
+        _mutate(t.id, (x) {
+          x.loading = false;
+          x.title = title.isEmpty ? x.title : title;
+          if (uri != null) x.url = uri.toString();
+        });
+        if (mounted && uri != null) _store.addVisit(uri.toString(), title);
+        await _inject(t);
+      },
+      onTitleChanged: (c, title) =>
+          _mutate(t.id, (x) => x.title = title ?? x.title),
+      onReceivedError: (c, request, error) {
+        if (request.isForMainFrame ?? false) {
+          _mutate(t.id, (x) => x.loading = false);
+        }
+      },
     );
   }
 
@@ -257,11 +316,12 @@ class _BrowserPageState extends State<BrowserPage> {
           switch (v) {
             case 'cosmetic':
               setState(() => _cosmetic = !_cosmetic);
-              _cur.controller.reload();
+              _cur.controller?.reload();
             case 'home':
-              _cur.controller.loadRequest(Uri.parse(_kHome));
+              _cur.controller
+                  ?.loadUrl(urlRequest: URLRequest(url: WebUri(_kHome)));
             case 'reload':
-              _cur.controller.reload();
+              _cur.controller?.reload();
             case 'history':
               _openLibrary(0);
             case 'favorites':
@@ -316,8 +376,10 @@ class _BrowserPageState extends State<BrowserPage> {
                       leading: Icon(i == _active
                           ? Icons.check_circle
                           : Icons.circle_outlined),
-                      title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(t.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: Text(t.title,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(t.url,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: IconButton(
                         icon: const Icon(Icons.close),
                         onPressed: () {
