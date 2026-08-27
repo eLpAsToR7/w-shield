@@ -93,7 +93,7 @@ class SettingsPage extends StatelessWidget {
             title: Text('AdsBlocker'),
             subtitle: Text(
                 'Filtrage DNS local, sans root. Aucune donnée envoyée à un tiers.\n'
-                'Version 0.2 (dev)'),
+                'Version 0.3 (dev)'),
           ),
         ],
       ),
@@ -108,12 +108,13 @@ class SettingsPage extends StatelessWidget {
         title: const Text('Résolveur DNS'),
         children: [
           for (final e in kDnsPresets.entries)
-            RadioListTile<String>(
-              value: e.value,
-              groupValue: s.upstreamDns,
+            ListTile(
+              leading: Icon(e.value == s.upstreamDns
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
               title: Text(e.key),
               subtitle: Text(e.value),
-              onChanged: (v) => Navigator.pop(context, v),
+              onTap: () => Navigator.pop(context, e.value),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -145,11 +146,12 @@ class SettingsPage extends StatelessWidget {
         title: const Text('Fréquence de mise à jour'),
         children: [
           for (final h in [6, 12, 24, 48, 168])
-            RadioListTile<int>(
-              value: h,
-              groupValue: s.updateIntervalHours,
+            ListTile(
+              leading: Icon(h == s.updateIntervalHours
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
               title: Text(h == 168 ? 'Chaque semaine' : 'Toutes les $h h'),
-              onChanged: (x) => Navigator.pop(context, x),
+              onTap: () => Navigator.pop(context, h),
             ),
         ],
       ),
