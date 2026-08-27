@@ -21,13 +21,13 @@ class _LogsPageState extends State<LogsPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sub = context.read<VpnController>().logStream.listen((e) {
-        if (!mounted) return;
-        setState(() {
-          _entries.insert(0, e);
-          if (_entries.length > 500) _entries.removeLast();
-        });
+    final vpn = context.read<VpnController>();
+    _entries.addAll(vpn.recentLogs); // historique déjà capté sur les autres onglets
+    _sub = vpn.logStream.listen((e) {
+      if (!mounted) return;
+      setState(() {
+        _entries.insert(0, e);
+        if (_entries.length > 500) _entries.removeLast();
       });
     });
   }
@@ -58,7 +58,9 @@ class _LogsPageState extends State<LogsPage> {
       ),
       body: visible.isEmpty
           ? const Center(
-              child: Text('Rien pour l\'instant.\nActive la protection.',
+              child: Text(
+                  'Aucune requête captée pour l\'instant.\n'
+                  'Active la protection et navigue un peu.',
                   textAlign: TextAlign.center))
           : ListView.builder(
               itemCount: visible.length,

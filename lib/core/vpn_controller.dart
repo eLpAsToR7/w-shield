@@ -28,6 +28,12 @@ class VpnController extends ChangeNotifier {
   final _logs = StreamController<DnsLogEntry>.broadcast();
   Stream<DnsLogEntry> get logStream => _logs.stream;
 
+  /// Tampon des dernières requêtes : l'écran Journal le lit à l'ouverture pour
+  /// ne rien perdre pendant qu'on est sur un autre onglet.
+  static const _maxBuffer = 500;
+  final List<DnsLogEntry> _recentLogs = [];
+  List<DnsLogEntry> get recentLogs => List.unmodifiable(_recentLogs.reversed);
+
   void init() {
     _sub = _events.receiveBroadcastStream().listen(_onEvent, onError: (e) {
       lastError = '$e';
@@ -59,11 +65,16 @@ class VpnController extends ChangeNotifier {
       case 'stats':
         _stats = BlockStats.fromMap(map);
       case 'log':
-        _logs.add(DnsLogEntry(
+        final entry = DnsLogEntry(
           (map['domain'] as String?) ?? '?',
           map['blocked'] == true,
           DateTime.now(),
-        ));
+        );
+        _recentLogs.add(entry);
+        if (_recentLogs.length > _maxBuffer) {
+          _recentLogs.removeRange(0, _recentLogs.length - _maxBuffer);
+        }
+        _logs.add(entry);
         return; // pas de notifyListeners pour chaque requête
       case 'error':
         lastError = map['message'] as String?;
