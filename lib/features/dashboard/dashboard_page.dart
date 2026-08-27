@@ -16,7 +16,7 @@ class DashboardPage extends StatelessWidget {
     final connecting = vpn.state == VpnState.connecting;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AdsBlocker')),
+      appBar: AppBar(title: const Text('W-Shield')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),

@@ -1,5 +1,5 @@
 name: adsblocker
-description: Bloqueur de pubs, trackers et spam pour Android (VPN local, sans root).
+description: W-Shield — bloqueur de pubs, trackers et spam (VPN local, sans root).
 publish_to: "none"
 version: 0.3.0+3
 
@@ -21,9 +21,30 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/filters/
     - assets/browser/
+    - assets/brand/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#0A0E1A"
+  adaptive_icon_foreground: assets/icon/foreground.png
+  min_sdk_android: 24
+
+flutter_native_splash:
+  color: "#081B3A"
+  image: assets/brand/wkd_logo.png
+  android_12:
+    color: "#081B3A"
+    image: assets/brand/wkd_logo.png
+  android: true
+  ios: false
+  web: false

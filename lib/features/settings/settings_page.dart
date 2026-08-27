@@ -90,11 +90,14 @@ class SettingsPage extends StatelessWidget {
 
           const _SectionHeader('À propos'),
           const ListTile(
-            title: Text('AdsBlocker'),
+            title: Text('W-Shield'),
             subtitle: Text(
                 'Filtrage DNS local, sans root. Aucune donnée envoyée à un tiers.\n'
                 'Version 0.3 (dev)'),
           ),
+          const SizedBox(height: 16),
+          const _PoweredByWkd(),
+          const SizedBox(height: 24),
         ],
       ),
     );
@@ -157,6 +160,40 @@ class SettingsPage extends StatelessWidget {
       ),
     );
     if (v != null) s.updateIntervalHours = v;
+  }
+}
+
+class _PoweredByWkd extends StatelessWidget {
+  const _PoweredByWkd();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        children: [
+          Text(
+            'PROPULSÉ PAR',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  letterSpacing: 2,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Image.asset(
+            'assets/brand/wkd_logo.png',
+            height: 96,
+            filterQuality: FilterQuality.high,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Connecter • Innover • Transformer',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

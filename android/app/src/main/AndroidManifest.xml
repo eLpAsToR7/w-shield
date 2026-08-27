@@ -12,7 +12,7 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <application
-        android:label="AdsBlocker"
+        android:label="W-Shield"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
@@ -56,8 +56,8 @@
         <service
             android:name=".QuickTileService"
             android:exported="true"
-            android:icon="@android:drawable/ic_lock_lock"
-            android:label="AdsBlocker"
+            android:icon="@mipmap/ic_launcher"
+            android:label="W-Shield"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

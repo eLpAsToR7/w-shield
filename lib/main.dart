@@ -22,22 +22,22 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => VpnController()..init()),
         ChangeNotifierProvider(create: (_) => FilterListRepository()..init()),
       ],
-      child: const AdsBlockerApp(),
+      child: const WShieldApp(),
     ),
   );
 }
 
-class AdsBlockerApp extends StatelessWidget {
-  const AdsBlockerApp({super.key});
+class WShieldApp extends StatelessWidget {
+  const WShieldApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AdsBlocker',
+      title: 'W-Shield',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
+      theme: buildTheme(Brightness.dark),
       darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.dark,
       home: const _HomeShell(),
     );
   }
