@@ -1,71 +1,70 @@
-# Mise en route (Windows, budget 0)
+# Mise en route
 
-Tout est gratuit. Aucune inscription payante pour tester ou distribuer un APK.
+État actuel (fait) :
+- ✅ Flutter 3.47.1 installé dans `C:\src\flutter` (ajouté au PATH utilisateur)
+- ✅ Android Studio + SDK 36 + ton téléphone (SM P613) branché en ADB Wi-Fi
+- ✅ Scaffolding Android généré et configuré (`flutter create` + patch Gradle)
+- ✅ `flutter analyze` : 0 problème — `flutter test` : 10/10
+- ⏳ **Build APK à lancer par toi** (voir §2)
 
-## 1. Installer les outils
+---
 
-| Outil | Lien | Note |
-|---|---|---|
-| Flutter SDK ≥ 3.27 | https://docs.flutter.dev/get-started/install/windows | ajoute `flutter\bin` au PATH |
-| Android Studio | https://developer.android.com/studio | SDK Android (API 34) + un émulateur |
-| JDK 17+ | déjà installé | — |
+## 1. Ouvrir un terminal neuf
+
+Le PATH a été modifié : **ferme et rouvre PowerShell** (ou VS Code) pour que
+`flutter` soit reconnu. Vérifie :
 
 ```bash
-flutter doctor
-flutter doctor --android-licenses
+flutter --version
 ```
 
-## 2. Préparer le projet (script automatique)
+## 2. Lancer l'app sur le téléphone
 
-Ce dépôt contient tout le code (`lib/` + natif Kotlin), mais **pas** les fichiers
-Gradle (générés par Flutter). Depuis la racine du projet :
-
-```bash
-powershell -ExecutionPolicy Bypass -File tool/setup_android.ps1
-```
-
-Le script : lance `flutter create`, supprime le `MainActivity` généré en doublon,
-restaure nos fichiers natifs, patche `build.gradle(.kts)` (package `com.adsblocker.app`,
-`minSdk 24`, dépendances WorkManager + coroutines), puis `flutter pub get`.
-
-> Si le patch automatique échoue, applique-le à la main : `tool/android-gradle-snippets.md`.
-
-## 3. Lancer
+Téléphone en mode développeur + débogage USB (ou Wi-Fi déjà appairé). Puis :
 
 ```bash
+cd "C:\Users\Rev_ WIlly DIEUDONNE\Desktop\ADS BLOCKEr"
 flutter run
 ```
 
-Au 1ᵉʳ clic sur le bouclier, Android affiche « … souhaite configurer une
-connexion VPN ». Accepte. Le VPN est **local** : il ne fait que filtrer le DNS.
+La **première** compilation Gradle télécharge Gradle + dépendances (~5-15 min).
+Au 1ᵉʳ clic sur le bouclier, Android demande l'autorisation VPN → accepte.
 
-## 4. Construire l'APK
+> **Note** : je n'ai pas pu faire ce build depuis ma session — l'environnement
+> qui exécute mes commandes bloque les sockets AF_UNIX, ce qui casse le démon
+> Gradle (`Unable to establish loopback connection`). **Ton poste n'a pas ce
+> problème** (Android Studio y compile normalement). Si jamais tu le rencontres,
+> c'est côté antivirus/pare-feu d'entreprise — autorise `java.exe`.
+
+## 3. Construire l'APK de distribution
 
 ```bash
 flutter build apk --release
 ```
-Sortie : `build/app/outputs/flutter-apk/app-release.apk`.
+Sortie : `build\app\outputs\flutter-apk\app-release.apk`
 
-Le workflow GitHub Actions (`.github/workflows/build.yml`) produit le même APK
-à chaque push — récupérable dans l'onglet *Actions* > *Artifacts* (gratuit).
-
-Pour signer proprement (obligatoire pour livrer des mises à jour) :
+APK signé avec la clé debug pour l'instant. Pour une vraie clé de release :
 https://docs.flutter.dev/deployment/android#signing-the-app
 
-## 5. Tests
+## 4. Build automatique (gratuit)
 
-```bash
-flutter test          # parsing des listes
-flutter analyze
-```
+Pousse le dépôt sur GitHub : `.github\workflows\build.yml` compile l'APK à
+chaque push (onglet **Actions → Artifacts**). Le CI utilise un runner Linux qui
+n'a pas le souci AF_UNIX.
+
+## 5. Corrections attendues au 1ᵉʳ run
+
+Le code Dart est vérifié. Le code Kotlin natif (VpnService, WorkManager, tuile)
+n'a jamais été compilé — prévois 1-2 allers-retours sur des erreurs de
+compilation Kotlin. Colle-moi les messages d'erreur, je corrige.
 
 ## Dépannage
 
-| Symptôme | Cause / solution |
+| Symptôme | Solution |
 |---|---|
-| Aucune requête dans le Journal | l'app cible utilise DoH/DoT (DNS chiffré) — non filtrable sans root |
-| Sites cassés | liste trop agressive → désactive AdGuard DNS, garde OISD Small |
-| Le VPN se coupe en veille | Réglages Android → Batterie → AdsBlocker → « Sans restriction » |
-| Navigateur : page blanche sur http | vérifie `usesCleartextTraffic="true"` dans le manifest |
-| `Unresolved reference: work` | dépendance `androidx.work` non ajoutée (voir étape 2) |
-| Doublon de classe `MainActivity` | supprime `android/app/src/main/kotlin/com/adsblocker/adsblocker/` |
+| `flutter` non reconnu | rouvre le terminal (PATH), ou `C:\src\flutter\bin\flutter` |
+| Build : `Unable to establish loopback connection` | pare-feu/AV bloque java — autorise `C:\Program Files\Android\Android Studio\jbr\bin\java.exe` |
+| `Unresolved reference: work` | vérifie que `android/app/build.gradle.kts` contient le bloc `dependencies { implementation("androidx.work:...") }` |
+| Aucune requête dans le Journal | l'app testée utilise DoH/DoT (DNS chiffré) — non filtrable sans root |
+| Sites cassés | désactive la liste « AdGuard DNS », garde « OISD Small » |
+| VPN se coupe en veille | Réglages Android → Batterie → AdsBlocker → « Sans restriction » |
