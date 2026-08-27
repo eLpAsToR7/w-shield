@@ -52,12 +52,11 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            // R8 désactivé : casse le démarrage (classes Flutter/plugins strippées)
+            // pour seulement ~3 Mo de gain. À réessayer plus tard avec des règles
+            // -keep affinées (proguard-rules.pro est prêt).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
