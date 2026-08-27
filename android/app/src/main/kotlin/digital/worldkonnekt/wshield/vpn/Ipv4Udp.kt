@@ -1,6 +1,6 @@
-package com.adsblocker.app.vpn
+package digital.worldkonnekt.wshield.vpn
 
-/** Construit un paquet IPv4 + UDP complet (en-têtes + checksums) à réinjecter dans le tun. */
+/** Construit un paquet IPv4 + UDP complet (en-tÃªtes + checksums) Ã  rÃ©injecter dans le tun. */
 object Ipv4Udp {
 
     fun build(
@@ -14,7 +14,7 @@ object Ipv4Udp {
         val totalLen = 20 + udpLen
         val p = ByteArray(totalLen)
 
-        // ---- En-tête IPv4 (20 octets) ----
+        // ---- En-tÃªte IPv4 (20 octets) ----
         p[0] = 0x45.toByte()                       // Version 4, IHL 5
         p[1] = 0                                   // DSCP/ECN
         p[2] = (totalLen ushr 8).toByte()
@@ -24,14 +24,14 @@ object Ipv4Udp {
         p[7] = 0
         p[8] = 64                                  // TTL
         p[9] = 17                                  // Protocol UDP
-        p[10] = 0; p[11] = 0                       // checksum (calculé plus bas)
+        p[10] = 0; p[11] = 0                       // checksum (calculÃ© plus bas)
         System.arraycopy(srcIp, 0, p, 12, 4)
         System.arraycopy(dstIp, 0, p, 16, 4)
         val ipChk = checksum(p, 0, 20)
         p[10] = (ipChk ushr 8).toByte()
         p[11] = ipChk.toByte()
 
-        // ---- En-tête UDP (8 octets) ----
+        // ---- En-tÃªte UDP (8 octets) ----
         p[20] = (srcPort ushr 8).toByte(); p[21] = srcPort.toByte()
         p[22] = (dstPort ushr 8).toByte(); p[23] = dstPort.toByte()
         p[24] = (udpLen ushr 8).toByte();  p[25] = udpLen.toByte()
@@ -59,7 +59,7 @@ object Ipv4Udp {
 
     private fun udpChecksum(src: ByteArray, dst: ByteArray, packet: ByteArray, udpOffset: Int, udpLen: Int): Int {
         var sum = 0L
-        // Pseudo-en-tête
+        // Pseudo-en-tÃªte
         sum += ((src[0].toInt() and 0xFF) shl 8) or (src[1].toInt() and 0xFF)
         sum += ((src[2].toInt() and 0xFF) shl 8) or (src[3].toInt() and 0xFF)
         sum += ((dst[0].toInt() and 0xFF) shl 8) or (dst[1].toInt() and 0xFF)

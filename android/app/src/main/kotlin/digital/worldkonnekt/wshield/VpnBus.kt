@@ -1,12 +1,12 @@
-package com.adsblocker.app
+package digital.worldkonnekt.wshield
 
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.EventChannel
 
 /**
- * Pont d'événements natif -> Flutter. Tous les envois sont marshalés sur le
- * thread principal, seul autorisé à pousser dans un EventSink.
+ * Pont d'Ã©vÃ©nements natif -> Flutter. Tous les envois sont marshalÃ©s sur le
+ * thread principal, seul autorisÃ© Ã  pousser dans un EventSink.
  */
 object VpnBus {
     @Volatile

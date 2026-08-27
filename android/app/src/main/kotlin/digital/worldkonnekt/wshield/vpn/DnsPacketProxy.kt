@@ -1,6 +1,6 @@
-package com.adsblocker.app.vpn
+package digital.worldkonnekt.wshield.vpn
 
-import com.adsblocker.app.filter.BlocklistEngine
+import digital.worldkonnekt.wshield.filter.BlocklistEngine
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -8,14 +8,14 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 
 /**
- * Traite un paquet IPv4/UDP contenant une requête DNS lu depuis le tun.
+ * Traite un paquet IPv4/UDP contenant une requÃªte DNS lu depuis le tun.
  *
  *  1. Parse IPv4 + UDP, ne garde que le trafic vers le port 53.
- *  2. Extrait le QNAME de la requête DNS.
- *  3. Bloqué   -> forge une réponse (A 0.0.0.0 / NXDOMAIN) réécrite dans le tun,
- *                aucune connexion réseau.
- *  4. Autorisé -> relaie la charge DNS vers l'upstream via un socket protégé,
- *                réinjecte la réponse dans le tun avec les en-têtes inversés.
+ *  2. Extrait le QNAME de la requÃªte DNS.
+ *  3. BloquÃ©   -> forge une rÃ©ponse (A 0.0.0.0 / NXDOMAIN) rÃ©Ã©crite dans le tun,
+ *                aucune connexion rÃ©seau.
+ *  4. AutorisÃ© -> relaie la charge DNS vers l'upstream via un socket protÃ©gÃ©,
+ *                rÃ©injecte la rÃ©ponse dans le tun avec les en-tÃªtes inversÃ©s.
  *
  * IPv4 + UDP uniquement (voir ROADMAP pour IPv6 / TCP-53 / DoH).
  */
@@ -26,7 +26,7 @@ class DnsPacketProxy(
     private val onResult: (domain: String, blocked: Boolean) -> Unit,
 ) {
 
-    /** @param length octets valides dans `packet`. `tunOut` = flux d'écriture du tun. */
+    /** @param length octets valides dans `packet`. `tunOut` = flux d'Ã©criture du tun. */
     fun handle(packet: ByteArray, length: Int, tunOut: OutputStream) {
         if (length < 28) return
         if ((packet[0].toInt() ushr 4 and 0xF) != 4) return           // IPv4 seulement
@@ -54,8 +54,8 @@ class DnsPacketProxy(
         val response: ByteArray = if (blocked) {
             DnsCodec.sinkhole(dns)
         } else {
-            // Vers le DNS virtuel -> on choisit l'upstream configuré.
-            // Vers un résolveur en dur -> on relaie tel quel (préserve le split-DNS).
+            // Vers le DNS virtuel -> on choisit l'upstream configurÃ©.
+            // Vers un rÃ©solveur en dur -> on relaie tel quel (prÃ©serve le split-DNS).
             val target = if (dstIp.contentEquals(TUN_DNS_BYTES)) {
                 upstreamProvider()
             } else {
@@ -65,7 +65,7 @@ class DnsPacketProxy(
             runCatching { relay(dns, target) }.getOrNull() ?: return
         }
 
-        // Réécrit un paquet IPv4/UDP src<->dst inversés.
+        // RÃ©Ã©crit un paquet IPv4/UDP src<->dst inversÃ©s.
         val reply = Ipv4Udp.build(
             srcIp = dstIp, srcPort = dstPort,
             dstIp = srcIp, dstPort = srcPort,
@@ -93,7 +93,7 @@ class DnsPacketProxy(
     companion object {
         const val PROTO_UDP = 17
 
-        /** 10.111.0.2 en octets — le DNS virtuel annoncé aux apps. */
+        /** 10.111.0.2 en octets â€” le DNS virtuel annoncÃ© aux apps. */
         private val TUN_DNS_BYTES = byteArrayOf(10, 111, 0, 2)
     }
 }

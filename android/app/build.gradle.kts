@@ -16,7 +16,7 @@ if (hasReleaseKey) {
 }
 
 android {
-    namespace = "com.adsblocker.app"
+    namespace = "digital.worldkonnekt.wshield"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.adsblocker.app"
+        applicationId = "digital.worldkonnekt.wshield"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

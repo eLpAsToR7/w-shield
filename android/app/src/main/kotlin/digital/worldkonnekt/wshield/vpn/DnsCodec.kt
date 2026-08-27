@@ -1,15 +1,15 @@
-package com.adsblocker.app.vpn
+package digital.worldkonnekt.wshield.vpn
 
 import java.io.ByteArrayOutputStream
 
-/** Encodage/décodage minimal des messages DNS (RFC 1035) — assez pour lire le
- *  QNAME et forger une réponse "sinkhole". */
+/** Encodage/dÃ©codage minimal des messages DNS (RFC 1035) â€” assez pour lire le
+ *  QNAME et forger une rÃ©ponse "sinkhole". */
 object DnsCodec {
 
     /** Lit le premier QNAME de la section Question. */
     fun readQName(dns: ByteArray): String? {
         if (dns.size < 12) return null
-        var pos = 12 // après l'en-tête fixe
+        var pos = 12 // aprÃ¨s l'en-tÃªte fixe
         val sb = StringBuilder()
         while (pos < dns.size) {
             val len = dns[pos].toInt() and 0xFF
@@ -25,14 +25,14 @@ object DnsCodec {
     }
 
     /**
-     * Réponse au client :
-     *  - QTYPE A (1)    -> une réponse A pointant vers 0.0.0.0, TTL court
+     * RÃ©ponse au client :
+     *  - QTYPE A (1)    -> une rÃ©ponse A pointant vers 0.0.0.0, TTL court
      *  - autre QTYPE     -> NXDOMAIN
      * On recopie l'ID et la Question d'origine.
      */
     fun sinkhole(query: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
-        // --- En-tête ---
+        // --- En-tÃªte ---
         out.write(query[0].toInt()); out.write(query[1].toInt())        // ID
         val qtype = questionType(query)
         val isA = qtype == 1
@@ -45,7 +45,7 @@ object DnsCodec {
         writeU16(out, 0)                        // NSCOUNT
         writeU16(out, 0)                        // ARCOUNT
 
-        // --- Question (copiée telle quelle) ---
+        // --- Question (copiÃ©e telle quelle) ---
         val qEnd = questionEnd(query)
         out.write(query, 12, qEnd - 12)
 

@@ -1,4 +1,4 @@
-package com.adsblocker.app
+package digital.worldkonnekt.wshield
 
 import android.content.Context
 import org.json.JSONObject
@@ -7,12 +7,12 @@ import java.util.Calendar
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Statistiques persistées :
- *  - compteurs cumulés "à vie" (blocked / allowed / queries) ;
- *  - histogramme des 24 dernières heures (nombre de requêtes bloquées par heure).
+ * Statistiques persistÃ©es :
+ *  - compteurs cumulÃ©s "Ã  vie" (blocked / allowed / queries) ;
+ *  - histogramme des 24 derniÃ¨res heures (nombre de requÃªtes bloquÃ©es par heure).
  *
- * Écrit sur disque de façon opportuniste (toutes les ~30 s via `flush()`),
- * survit aux redémarrages du service et du téléphone.
+ * Ã‰crit sur disque de faÃ§on opportuniste (toutes les ~30 s via `flush()`),
+ * survit aux redÃ©marrages du service et du tÃ©lÃ©phone.
  */
 class StatsStore(context: Context) {
 
@@ -46,7 +46,7 @@ class StatsStore(context: Context) {
         synchronized(lock) { rollIfNeeded() }
     }
 
-    /** Copie de l'histogramme, de l'heure la plus ancienne à la plus récente. */
+    /** Copie de l'histogramme, de l'heure la plus ancienne Ã  la plus rÃ©cente. */
     fun history24h(): LongArray = synchronized(lock) {
         rollIfNeeded()
         LongArray(24) { hourly[23 - it] }
@@ -73,7 +73,7 @@ class StatsStore(context: Context) {
         if (delta >= 24) {
             hourly.fill(0)
         } else {
-            // décale vers "le passé"
+            // dÃ©cale vers "le passÃ©"
             for (i in 23 downTo delta) hourly[i] = hourly[i - delta]
             for (i in 0 until delta) hourly[i] = 0
         }

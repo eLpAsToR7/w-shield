@@ -1,4 +1,4 @@
-package com.adsblocker.app.vpn
+package digital.worldkonnekt.wshield.vpn
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -11,9 +11,9 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.adsblocker.app.MainActivity
-import com.adsblocker.app.VpnBus
-import com.adsblocker.app.filter.BlocklistEngine
+import digital.worldkonnekt.wshield.MainActivity
+import digital.worldkonnekt.wshield.VpnBus
+import digital.worldkonnekt.wshield.filter.BlocklistEngine
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -27,20 +27,20 @@ import kotlin.concurrent.thread
 
 /**
  * VpnService qui n'intercepte que le trafic DNS (port 53) et le filtre
- * localement. Aucune donnée ne sort vers un serveur tiers ; les requêtes
- * autorisées sont relayées vers l'upstream via un socket `protect()`é.
+ * localement. Aucune donnÃ©e ne sort vers un serveur tiers ; les requÃªtes
+ * autorisÃ©es sont relayÃ©es vers l'upstream via un socket `protect()`Ã©.
  *
- * Routes captées par le tun :
- *  - le DNS virtuel `10.111.0.2` annoncé aux apps ;
- *  - les IP des résolveurs publics courants (apps qui codent leur DNS en dur) ;
- *  - tout l'IPv6 si `blockIpv6` (les paquets v6 sont simplement jetés).
+ * Routes captÃ©es par le tun :
+ *  - le DNS virtuel `10.111.0.2` annoncÃ© aux apps ;
+ *  - les IP des rÃ©solveurs publics courants (apps qui codent leur DNS en dur) ;
+ *  - tout l'IPv6 si `blockIpv6` (les paquets v6 sont simplement jetÃ©s).
  */
 class AdVpnService : VpnService() {
 
     companion object {
         private const val TAG = "AdVpnService"
-        const val ACTION_START = "com.adsblocker.app.START"
-        const val ACTION_STOP = "com.adsblocker.app.STOP"
+        const val ACTION_START = "digital.worldkonnekt.wshield.START"
+        const val ACTION_STOP = "digital.worldkonnekt.wshield.STOP"
 
         private const val TUN_ADDRESS = "10.111.0.1"
         private const val TUN_ADDRESS6 = "fd00:1:1:1::1"
@@ -48,7 +48,7 @@ class AdVpnService : VpnService() {
         private const val NOTIF_CHANNEL = "vpn_status"
         private const val NOTIF_ID = 42
 
-        /** Résolveurs publics souvent codés en dur dans les apps / SmartTV. */
+        /** RÃ©solveurs publics souvent codÃ©s en dur dans les apps / SmartTV. */
         private val PUBLIC_DNS = listOf(
             "8.8.8.8", "8.8.4.4",              // Google
             "1.1.1.1", "1.0.0.1",              // Cloudflare
@@ -84,7 +84,7 @@ class AdVpnService : VpnService() {
     private val dropped = AtomicLong()
     private var startedAt = 0L
 
-    private val stats by lazy { com.adsblocker.app.StatsStore.get(this) }
+    private val stats by lazy { digital.worldkonnekt.wshield.StatsStore.get(this) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -121,7 +121,7 @@ class AdVpnService : VpnService() {
         PUBLIC_DNS.forEach { runCatching { builder.addRoute(it, 32) } }
 
         if (blockIpv6) {
-            // Capte tout l'IPv6 -> les paquets v6 sont jetés (pas de fuite DNS v6).
+            // Capte tout l'IPv6 -> les paquets v6 sont jetÃ©s (pas de fuite DNS v6).
             runCatching {
                 builder.addAddress(TUN_ADDRESS6, 64)
                 builder.addRoute("::", 0)
@@ -134,12 +134,12 @@ class AdVpnService : VpnService() {
             runCatching { builder.addDisallowedApplication(pkg) }
                 .onFailure { Log.w(TAG, "exclusion impossible pour $pkg: ${it.message}") }
         }
-        // Ne jamais filtrer notre propre trafic (téléchargement des listes).
+        // Ne jamais filtrer notre propre trafic (tÃ©lÃ©chargement des listes).
         runCatching { builder.addDisallowedApplication(packageName) }
 
         val fd = builder.establish()
         if (fd == null) {
-            VpnBus.emitError("Impossible d'établir l'interface VPN")
+            VpnBus.emitError("Impossible d'Ã©tablir l'interface VPN")
             stopSelf()
             return
         }
@@ -183,7 +183,7 @@ class AdVpnService : VpnService() {
                 val n = input.read(buf)
                 if (n <= 0) continue
 
-                // IPv6 : jeté (voir blockIpv6). On ne traite que l'IPv4.
+                // IPv6 : jetÃ© (voir blockIpv6). On ne traite que l'IPv4.
                 if ((buf[0].toInt() ushr 4 and 0xF) != 4) {
                     dropped.incrementAndGet()
                     continue
@@ -193,7 +193,7 @@ class AdVpnService : VpnService() {
                 try {
                     pool?.execute {
                         runCatching { proxy.handle(packet, packet.size, syncOut) }
-                            .onFailure { Log.w(TAG, "paquet ignoré: ${it.message}") }
+                            .onFailure { Log.w(TAG, "paquet ignorÃ©: ${it.message}") }
                     }
                 } catch (_: RejectedExecutionException) {
                     dropped.incrementAndGet()
@@ -259,12 +259,12 @@ class AdVpnService : VpnService() {
         )
         return Notification.Builder(this, NOTIF_CHANNEL)
             .setContentTitle("AdsBlocker actif")
-            .setContentText("Filtrage DNS des publicités et traqueurs")
+            .setContentText("Filtrage DNS des publicitÃ©s et traqueurs")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(open)
             .addAction(
                 Notification.Action.Builder(
-                    null as android.graphics.drawable.Icon?, "Désactiver", stop,
+                    null as android.graphics.drawable.Icon?, "DÃ©sactiver", stop,
                 ).build()
             )
             .setOngoing(true)

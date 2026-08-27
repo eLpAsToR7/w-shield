@@ -1,4 +1,4 @@
-package com.adsblocker.app
+package digital.worldkonnekt.wshield
 
 import android.app.Activity
 import android.content.Intent
@@ -7,8 +7,8 @@ import android.net.VpnService
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.NonNull
-import com.adsblocker.app.vpn.AdVpnService
-import com.adsblocker.app.work.FilterUpdateWorker
+import digital.worldkonnekt.wshield.vpn.AdVpnService
+import digital.worldkonnekt.wshield.work.FilterUpdateWorker
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -42,7 +42,7 @@ class MainActivity : FlutterActivity() {
         if (intent.getBooleanExtra(EXTRA_START_VPN, false) == true) requestStart()
     }
 
-    /** Demande le consentement VPN si besoin puis démarre le service. */
+    /** Demande le consentement VPN si besoin puis dÃ©marre le service. */
     private fun requestStart() {
         val prepare = VpnService.prepare(this)
         if (prepare != null) {
@@ -141,7 +141,7 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    /** Apps lançables par l'utilisateur, triées par nom. */
+    /** Apps lanÃ§ables par l'utilisateur, triÃ©es par nom. */
     private fun installedApps(): List<Map<String, String>> {
         val pm = packageManager
         return pm.getInstalledApplications(0)
@@ -166,7 +166,7 @@ class MainActivity : FlutterActivity() {
             if (resultCode == Activity.RESULT_OK) {
                 startVpn()
             } else {
-                VpnBus.emitError("Consentement VPN refusé")
+                VpnBus.emitError("Consentement VPN refusÃ©")
                 VpnBus.emitState("off")
             }
         }

@@ -1,4 +1,4 @@
-package com.adsblocker.app.work
+package digital.worldkonnekt.wshield.work
 
 import android.content.Context
 import androidx.work.Constraints
@@ -9,7 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.adsblocker.app.vpn.AdVpnService
+import digital.worldkonnekt.wshield.vpn.AdVpnService
 import java.io.BufferedReader
 import java.io.File
 import java.net.HttpURLConnection
@@ -17,11 +17,11 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * Rafraîchit les listes de blocage DNS en arrière-plan (survit à la fermeture
- * de l'app). Ne recompile QUE la partie hosts ; la partie cosmétique est
- * recompilée par Flutter au prochain lancement.
+ * RafraÃ®chit les listes de blocage DNS en arriÃ¨re-plan (survit Ã  la fermeture
+ * de l'app). Ne recompile QUE la partie hosts ; la partie cosmÃ©tique est
+ * recompilÃ©e par Flutter au prochain lancement.
  *
- * Les URLs des listes activées sont écrites par Flutter dans
+ * Les URLs des listes activÃ©es sont Ã©crites par Flutter dans
  * `filesDir/filters/sources.txt` (une URL par ligne).
  */
 class FilterUpdateWorker(ctx: Context, params: WorkerParameters) :

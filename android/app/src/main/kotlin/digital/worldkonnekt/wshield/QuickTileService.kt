@@ -1,4 +1,4 @@
-package com.adsblocker.app
+package digital.worldkonnekt.wshield
 
 import android.content.Intent
 import android.net.VpnService
@@ -6,9 +6,9 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
-import com.adsblocker.app.vpn.AdVpnService
+import digital.worldkonnekt.wshield.vpn.AdVpnService
 
-/** Tuile "Réglages rapides" pour activer/couper la protection sans ouvrir l'app. */
+/** Tuile "RÃ©glages rapides" pour activer/couper la protection sans ouvrir l'app. */
 @RequiresApi(Build.VERSION_CODES.N)
 class QuickTileService : TileService() {
 
@@ -30,7 +30,7 @@ class QuickTileService : TileService() {
                     Intent(this, AdVpnService::class.java).setAction(AdVpnService.ACTION_START)
                 )
             } else {
-                // Consentement VPN pas encore accordé : on ouvre l'app pour le demander.
+                // Consentement VPN pas encore accordÃ© : on ouvre l'app pour le demander.
                 val open = Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra(MainActivity.EXTRA_START_VPN, true)

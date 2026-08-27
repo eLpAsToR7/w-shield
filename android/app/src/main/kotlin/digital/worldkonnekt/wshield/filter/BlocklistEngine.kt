@@ -1,18 +1,18 @@
-package com.adsblocker.app.filter
+package digital.worldkonnekt.wshield.filter
 
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Décide si un domaine doit être bloqué.
+ * DÃ©cide si un domaine doit Ãªtre bloquÃ©.
  *
- * - `blocked`   : set de domaines issus des listes compilées (Flutter écrit
- *                 `compiled_hosts.txt`, une entrée par ligne).
- * - `userAllow` : domaines toujours autorisés (priorité maximale).
- * - `userBlock` : domaines toujours bloqués.
+ * - `blocked`   : set de domaines issus des listes compilÃ©es (Flutter Ã©crit
+ *                 `compiled_hosts.txt`, une entrÃ©e par ligne).
+ * - `userAllow` : domaines toujours autorisÃ©s (prioritÃ© maximale).
+ * - `userBlock` : domaines toujours bloquÃ©s.
  *
  * Le match couvre le domaine exact et tous ses sous-domaines
- * (`ads.example.com` est bloqué si `example.com` est dans la liste).
+ * (`ads.example.com` est bloquÃ© si `example.com` est dans la liste).
  */
 class BlocklistEngine {
 
@@ -57,7 +57,7 @@ class BlocklistEngine {
         return matches(name, snap.blocked)
     }
 
-    /** true si `name` == une entrée, ou en est un sous-domaine. */
+    /** true si `name` == une entrÃ©e, ou en est un sous-domaine. */
     private fun matches(name: String, set: Set<String>): Boolean {
         if (set.isEmpty()) return false
         if (name in set) return true
