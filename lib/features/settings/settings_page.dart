@@ -71,6 +71,15 @@ class SettingsPage extends StatelessWidget {
             value: s.blockIpv6,
             onChanged: (v) => s.blockIpv6 = v,
           ),
+          SwitchListTile(
+            title: const Text('Empêcher le contournement du DNS'),
+            subtitle: const Text(
+                'Bloque les résolveurs chiffrés tiers (DoH/DoT) — Chrome, Firefox, '
+                '« DNS privé » d\'Android — pour forcer tout le DNS à passer par le '
+                'filtre. À désactiver si vous utilisez volontairement un DNS privé.'),
+            value: s.blockDnsBypass,
+            onChanged: (v) => s.blockDnsBypass = v,
+          ),
 
           const _SectionHeader('Exceptions'),
           ListTile(

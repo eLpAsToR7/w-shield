@@ -44,6 +44,7 @@ class SettingsService extends ChangeNotifier {
       await _channel.invokeMethod('setUpstreamDns', {'dns': upstreamDns});
       await _channel.invokeMethod('setDohUrl', {'url': dohUrl});
       await _channel.invokeMethod('setBlockIpv6', {'value': blockIpv6});
+      await _channel.invokeMethod('setBlockDnsBypass', {'value': blockDnsBypass});
       await _channel.invokeMethod('setExcludedApps', {'packages': excludedApps});
     } on PlatformException catch (e) {
       debugPrint('sync réglages -> natif échoué: $e');
@@ -78,6 +79,14 @@ class SettingsService extends ChangeNotifier {
   set blockIpv6(bool v) {
     _prefs.setBool('blockIpv6', v);
     _channel.invokeMethod('setBlockIpv6', {'value': v}).catchError((_) {});
+    notifyListeners();
+  }
+
+  // --- Anti-contournement DNS (route aussi les endpoints DoH/DoT tiers) ---
+  bool get blockDnsBypass => _prefs.getBool('blockDnsBypass') ?? true;
+  set blockDnsBypass(bool v) {
+    _prefs.setBool('blockDnsBypass', v);
+    _channel.invokeMethod('setBlockDnsBypass', {'value': v}).catchError((_) {});
     notifyListeners();
   }
 

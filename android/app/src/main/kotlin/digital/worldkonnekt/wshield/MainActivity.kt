@@ -116,6 +116,11 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
+                    "setBlockDnsBypass" -> {
+                        AdVpnService.blockDnsBypass = call.argument<Boolean>("value") ?: true
+                        result.success(null)
+                    }
+
                     "setExcludedApps" -> {
                         AdVpnService.excludedApps =
                             call.argument<List<String>>("packages") ?: emptyList()

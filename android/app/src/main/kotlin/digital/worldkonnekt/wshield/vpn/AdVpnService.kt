@@ -48,14 +48,40 @@ class AdVpnService : VpnService() {
         private const val NOTIF_CHANNEL = "vpn_status"
         private const val NOTIF_ID = 42
 
-        /** RÃ©solveurs publics souvent codÃ©s en dur dans les apps / SmartTV. */
+        /**
+         * RÃ©solveurs publics souvent codÃ©s en dur dans les apps / SmartTV.
+         * RoutÃ©s en /32 vers le tun : le trafic DNS clair est filtrÃ©, tout le
+         * reste (DoT 853, DoH 443 vers ces mÃªmes IP) est simplement jetÃ©.
+         * Toujours actifs, mÃªme sans "anti-contournement".
+         */
         private val PUBLIC_DNS = listOf(
-            "8.8.8.8", "8.8.4.4",              // Google
-            "1.1.1.1", "1.0.0.1",              // Cloudflare
-            "9.9.9.9", "149.112.112.112",      // Quad9
-            "208.67.222.222", "208.67.220.220",// OpenDNS
-            "94.140.14.14", "94.140.15.15",    // AdGuard
-            "76.76.2.0", "76.76.10.0",         // Control D
+            "8.8.8.8", "8.8.4.4",               // Google
+            "1.1.1.1", "1.0.0.1",               // Cloudflare
+            "9.9.9.9", "149.112.112.112",       // Quad9
+            "208.67.222.222", "208.67.220.220", // OpenDNS
+            "94.140.14.14", "94.140.15.15",     // AdGuard
+            "76.76.2.0", "76.76.10.0",          // Control D
+        )
+
+        /**
+         * Endpoints DoH / DoT / DoQ de fournisseurs tiers. RoutÃ©s vers le tun
+         * uniquement si `blockDnsBypass` : empÃªche une app ou un navigateur
+         * (Chrome, Firefox, "DNS privÃ©" d'Android) de contourner le filtrage
+         * en parlant directement Ã  un rÃ©solveur chiffrÃ©.
+         */
+        private val DNS_BYPASS_ENDPOINTS = listOf(
+            "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3",     // Cloudflare familles
+            "94.140.14.15", "94.140.15.16",                 // AdGuard famille / non-filtrant
+            "9.9.9.10", "9.9.9.11", "149.112.112.10",       // Quad9 variantes
+            "45.90.28.0", "45.90.30.0",                     // NextDNS
+            "194.242.2.2", "194.242.2.3", "194.242.2.4",    // Mullvad
+            "185.228.168.9", "185.228.169.9",               // CleanBrowsing
+            "76.76.2.1", "76.76.10.1",                      // Control D
+            "208.67.222.123", "208.67.220.123",             // OpenDNS FamilyShield
+            "193.110.81.0", "185.253.5.0",                  // dns0.eu
+            "146.112.41.2",                                 // OpenDNS DoH
+            "45.11.45.11", "76.76.19.19",                   // Control D / autres
+            "8.8.8.8", "8.8.4.4",                           // dns.google (DoH/DoT)
         )
 
         @Volatile var isRunning = false
@@ -64,6 +90,7 @@ class AdVpnService : VpnService() {
         @Volatile var upstreamDns = "1.1.1.1"
         @Volatile var dohUrl: String? = null   // null = DoH désactivé (UDP clair)
         @Volatile var blockIpv6 = true
+        @Volatile var blockDnsBypass = true    // route aussi les endpoints DoH/DoT tiers
         @Volatile var excludedApps: List<String> = emptyList()
 
         private val engine = BlocklistEngine()
@@ -135,6 +162,9 @@ class AdVpnService : VpnService() {
             .setBlocking(true)
 
         PUBLIC_DNS.forEach { runCatching { builder.addRoute(it, 32) } }
+        if (blockDnsBypass) {
+            DNS_BYPASS_ENDPOINTS.forEach { runCatching { builder.addRoute(it, 32) } }
+        }
 
         if (blockIpv6) {
             // Capte tout l'IPv6 -> les paquets v6 sont jetÃ©s (pas de fuite DNS v6).

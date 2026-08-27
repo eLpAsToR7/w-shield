@@ -32,8 +32,24 @@
 - [x] Injection d'une feuille de style de masquage (générique + spécifique EasyList)
 - [x] Anti-bannières cookies (`cookie_zapper.js` : APIs CMP + clic "tout refuser" + masquage)
 - [x] Barre d'URL, navigation, compteur de blocages par page, toggle cosmétique
-- [ ] Onglets multiples + historique + favoris
+- [x] Onglets multiples + historique + favoris
 - [ ] `shouldInterceptRequest` (Android) pour bloquer les sous-ressources, pas seulement les navigations
+
+## « W-Shield au top » — combler l'écart avec RethinkDNS / NetGuard
+- [x] **Phase 1 — DNS chiffré (DoH, RFC 8484)** : client OkHttp + sockets `protect()`, bootstrap
+  DNS codé en dur, repli UDP clair, presets Cloudflare / Quad9 / AdGuard / Google / Mullvad.
+- [x] **Phase 1b — Anti-contournement** : route les endpoints DoH/DoT tiers vers le tun
+  (`DNS_BYPASS_ENDPOINTS`), option « Empêcher le contournement du DNS » (défaut ON).
+- [x] **Phase 2 — Listes perso + catégories** : ajout par URL, suppression, état persistant,
+  sections par catégorie, 4 listes livrées en plus (URLhaus, Phishing Army, IDCAC, EasyList FR).
+- [ ] **Phase 3 — Blocage des sous-ressources dans le navigateur** : migration
+  `webview_flutter` → `flutter_inappwebview`, `shouldInterceptRequest` / content blockers.
+- [ ] **Phase 4 — Durcissement** : DNS-over-QUIC (UDP 853), TCP/53, plus d'IP de résolveurs,
+  détection de fuites.
+- [ ] **Phase 5 — VPN « changer de pays » (BYOC WireGuard)** : W-Shield devient client
+  WireGuard, l'utilisateur importe sa propre config (Proton VPN gratuit, Mullvad, VPS perso…),
+  tunnel + filtrage pubs/DNS dans le même `VpnService`. 0 € d'infra, aucune responsabilité de
+  nœud de sortie. Lib `wireguard-android` (userspace `wireguard-go`) → passage en GPLv2.
 
 ## v0.4 — Filtrage de contenu (proxy HTTP/S) — optionnel, avancé, NON commencé
 - [ ] Proxy local transparent (redirection tun → 127.0.0.1:port)
@@ -46,13 +62,13 @@
 - [x] CI GitHub Actions qui produit `app-release.apk` (`.github/workflows/build.yml`)
 - [x] Métadonnées F-Droid (`fastlane/metadata/...`)
 - [x] Licence GPL-3.0-or-later
-- [ ] Signature release (keystore) + ProGuard/R8
-- [ ] Icône + écran de démarrage personnalisés
+- [x] Signature release (keystore depuis `key.properties`)  ·  R8 abandonné (casse le démarrage)
+- [x] Icône + écran de démarrage personnalisés (bouclier W-Shield + splash WKD)
 - [ ] Soumission F-Droid (build reproductible, `metadata/*.yml` dans fdroiddata)
-- [ ] Updater interne (vérifie les releases GitHub)
+- [x] Updater interne (vérifie les releases GitHub)
 - [ ] Traduction anglaise
 
 ## Éventuellement plus tard
 - [ ] Portage iOS (Network Extension + Safari Content Blocker) — nécessite compte Apple 99 $/an
-- [ ] Mode DNS-over-HTTPS chiffré vers l'upstream
+- [x] Mode DNS-over-HTTPS chiffré vers l'upstream (voir Phase 1)
 - [ ] Sync des réglages via fichier exporté (pas de cloud)
