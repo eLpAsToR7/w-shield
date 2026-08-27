@@ -36,9 +36,28 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
           const _SectionHeader('Résolveur DNS'),
+          Builder(builder: (context) {
+            final dohName = kDohPresets.entries
+                .firstWhere((e) => e.value == s.dohUrl,
+                    orElse: () => const MapEntry('Personnalisé', ''))
+                .key;
+            final on = s.dohUrl.isNotEmpty;
+            return ListTile(
+              leading: Icon(on ? Icons.lock : Icons.lock_open,
+                  color: on ? Theme.of(context).colorScheme.primary : null),
+              title: const Text('DNS chiffré (DoH)'),
+              subtitle: Text(on
+                  ? '$dohName — requêtes DNS chiffrées'
+                  : 'Désactivé — DNS en clair vers ${s.upstreamDns}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickDoh(context, s),
+            );
+          }),
           ListTile(
-            title: const Text('Serveur DNS pour les domaines autorisés'),
-            subtitle: Text('$presetName — ${s.upstreamDns}'),
+            title: const Text('Serveur DNS en clair (repli)'),
+            subtitle: Text(
+                s.dohUrl.isEmpty ? '$presetName — ${s.upstreamDns}' : 'Non utilisé (DoH actif)'),
+            enabled: s.dohUrl.isEmpty,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pickDns(context, s),
           ),
@@ -104,6 +123,47 @@ class SettingsPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _pickDoh(BuildContext context, SettingsService s) async {
+    final custom = TextEditingController(
+      text: s.dohUrl.startsWith('http') ? s.dohUrl : '',
+    );
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (_) => SimpleDialog(
+        title: const Text('DNS chiffré (DoH)'),
+        children: [
+          for (final e in kDohPresets.entries)
+            ListTile(
+              leading: Icon(e.value == s.dohUrl
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              title: Text(e.key),
+              subtitle: e.value.isEmpty ? null : Text(e.value),
+              onTap: () => Navigator.pop(context, e.value),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              controller: custom,
+              decoration: const InputDecoration(
+                labelText: 'URL DoH personnalisée',
+                hintText: 'https://…/dns-query',
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => Navigator.pop(context, custom.text.trim()),
+              child: const Text('Utiliser'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice != null) s.dohUrl = choice;
   }
 
   Future<void> _pickDns(BuildContext context, SettingsService s) async {

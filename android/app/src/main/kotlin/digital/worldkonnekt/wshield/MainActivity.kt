@@ -97,6 +97,12 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
+                    "setDohUrl" -> {
+                        val u = call.argument<String>("url")
+                        AdVpnService.dohUrl = if (u.isNullOrBlank()) null else u
+                        result.success(null)
+                    }
+
                     "setUserRules" -> {
                         AdVpnService.setUserRules(
                             call.argument<List<String>>("allow") ?: emptyList(),

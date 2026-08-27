@@ -62,6 +62,7 @@ class AdVpnService : VpnService() {
             private set
 
         @Volatile var upstreamDns = "1.1.1.1"
+        @Volatile var dohUrl: String? = null   // null = DoH désactivé (UDP clair)
         @Volatile var blockIpv6 = true
         @Volatile var excludedApps: List<String> = emptyList()
 
@@ -75,6 +76,21 @@ class AdVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var reader: Thread? = null
     private var pool: ThreadPoolExecutor? = null
+
+    // Client DoH mis en cache, reconstruit quand l'URL change.
+    private var dohClient: DohClient? = null
+    private var dohClientUrl: String? = null
+    @Synchronized
+    private fun doh(): DohClient? {
+        val url = dohUrl
+        if (url.isNullOrBlank()) {
+            dohClient = null; dohClientUrl = null; return null
+        }
+        if (url != dohClientUrl) {
+            dohClient = DohClient(this, url); dohClientUrl = url
+        }
+        return dohClient
+    }
     private val writeLock = Any()
     @Volatile private var stopping = false
 
@@ -157,6 +173,7 @@ class AdVpnService : VpnService() {
             engine = engine,
             protect = { s -> protect(s) },
             upstreamProvider = { upstreamDns },
+            dohProvider = { doh() },
             onResult = { domain, isBlocked ->
                 queries.incrementAndGet()
                 if (isBlocked) {

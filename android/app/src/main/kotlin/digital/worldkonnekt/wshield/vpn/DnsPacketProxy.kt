@@ -23,6 +23,7 @@ class DnsPacketProxy(
     private val engine: BlocklistEngine,
     private val protect: (DatagramSocket) -> Boolean,
     private val upstreamProvider: () -> String,
+    private val dohProvider: () -> DohClient?,
     private val onResult: (domain: String, blocked: Boolean) -> Unit,
 ) {
 
@@ -54,15 +55,19 @@ class DnsPacketProxy(
         val response: ByteArray = if (blocked) {
             DnsCodec.sinkhole(dns)
         } else {
-            // Vers le DNS virtuel -> on choisit l'upstream configurÃ©.
-            // Vers un rÃ©solveur en dur -> on relaie tel quel (prÃ©serve le split-DNS).
-            val target = if (dstIp.contentEquals(TUN_DNS_BYTES)) {
+            val toVirtual = dstIp.contentEquals(TUN_DNS_BYTES)
+            // DoH activé + requête vers notre DNS virtuel -> résolution chiffrée
+            // (repli UDP clair si le DoH échoue).
+            val doh = if (toVirtual) dohProvider() else null
+            val target = if (toVirtual) {
                 upstreamProvider()
             } else {
                 "${dstIp[0].toInt() and 0xFF}.${dstIp[1].toInt() and 0xFF}." +
                     "${dstIp[2].toInt() and 0xFF}.${dstIp[3].toInt() and 0xFF}"
             }
-            runCatching { relay(dns, target) }.getOrNull() ?: return
+            val r = doh?.resolve(dns)
+                ?: runCatching { relay(dns, target) }.getOrNull()
+            r ?: return
         }
 
         // RÃ©Ã©crit un paquet IPv4/UDP src<->dst inversÃ©s.

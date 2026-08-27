@@ -2,13 +2,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Résolveurs DNS proposés dans les réglages.
+/// Résolveurs DNS en clair (UDP) proposés dans les réglages.
 const kDnsPresets = <String, String>{
   'Cloudflare': '1.1.1.1',
   'Quad9 (anti-malware)': '9.9.9.9',
   'AdGuard DNS (filtré)': '94.140.14.14',
   'Google': '8.8.8.8',
   'FDN (France, no-log)': '80.67.169.12',
+};
+
+/// Résolveurs DNS-over-HTTPS (chiffrés). Clé vide = désactivé.
+const kDohPresets = <String, String>{
+  'Désactivé (DNS en clair)': '',
+  'Cloudflare': 'https://cloudflare-dns.com/dns-query',
+  'Quad9': 'https://dns.quad9.net/dns-query',
+  'AdGuard DNS': 'https://dns.adguard-dns.com/dns-query',
+  'Google': 'https://dns.google/dns-query',
+  'Mullvad': 'https://doh.mullvad.net/dns-query',
 };
 
 class SettingsService extends ChangeNotifier {
@@ -32,6 +42,7 @@ class SettingsService extends ChangeNotifier {
         'block': userBlocklist,
       });
       await _channel.invokeMethod('setUpstreamDns', {'dns': upstreamDns});
+      await _channel.invokeMethod('setDohUrl', {'url': dohUrl});
       await _channel.invokeMethod('setBlockIpv6', {'value': blockIpv6});
       await _channel.invokeMethod('setExcludedApps', {'packages': excludedApps});
     } on PlatformException catch (e) {
@@ -44,6 +55,14 @@ class SettingsService extends ChangeNotifier {
   set upstreamDns(String v) {
     _prefs.setString('upstreamDns', v);
     _channel.invokeMethod('setUpstreamDns', {'dns': v}).catchError((_) {});
+    notifyListeners();
+  }
+
+  // --- DNS chiffré (DoH) ---  '' = désactivé
+  String get dohUrl => _prefs.getString('dohUrl') ?? '';
+  set dohUrl(String v) {
+    _prefs.setString('dohUrl', v);
+    _channel.invokeMethod('setDohUrl', {'url': v}).catchError((_) {});
     notifyListeners();
   }
 
