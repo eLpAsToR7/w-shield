@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/filter_list_repository.dart';
+import '../../core/url_cleaner.dart';
 import 'browser_store.dart';
 
 const _kHome = 'https://duckduckgo.com/';
@@ -41,7 +44,9 @@ class _BrowserPageState extends State<BrowserPage> {
   int _active = 0;
   int _nextId = 0;
   bool _cosmetic = true;
+  bool _stripParams = true;
   String _zapper = '';
+  UrlCleaner? _cleaner;
 
   final _urlCtrl = TextEditingController();
   final _urlFocus = FocusNode();
@@ -65,6 +70,8 @@ class _BrowserPageState extends State<BrowserPage> {
     rootBundle
         .loadString('assets/browser/cookie_zapper.js')
         .then((v) => _zapper = v);
+    rootBundle.loadString('assets/browser/tracking_params.txt').then(
+        (v) => _cleaner = UrlCleaner(const LineSplitter().convert(v)));
     _installServiceWorkerFilter();
     _addTab();
   }
@@ -159,10 +166,25 @@ class _BrowserPageState extends State<BrowserPage> {
     int id,
     NavigationAction action,
   ) async {
-    final host = action.request.url?.host ?? '';
+    final uri = action.request.url;
+    final host = uri?.host ?? '';
     if (host.isNotEmpty && _filters.isHostBlocked(host)) {
       _mutate(id, (t) => t.blocked++);
       return NavigationActionPolicy.CANCEL;
+    }
+    // Nettoyage des paramètres de pistage sur la navigation principale.
+    if (_stripParams &&
+        action.isForMainFrame &&
+        uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https')) {
+      final cleaned = _cleaner?.clean(uri);
+      if (cleaned != null) {
+        _tabs
+            .firstWhere((t) => t.id == id, orElse: () => _cur)
+            .controller
+            ?.loadUrl(urlRequest: URLRequest(url: WebUri.uri(cleaned)));
+        return NavigationActionPolicy.CANCEL;
+      }
     }
     return NavigationActionPolicy.ALLOW;
   }
@@ -355,6 +377,8 @@ class _BrowserPageState extends State<BrowserPage> {
             case 'cosmetic':
               setState(() => _cosmetic = !_cosmetic);
               _cur.controller?.reload();
+            case 'stripParams':
+              setState(() => _stripParams = !_stripParams);
             case 'home':
               _cur.controller
                   ?.loadUrl(urlRequest: URLRequest(url: WebUri(_kHome)));
@@ -373,6 +397,11 @@ class _BrowserPageState extends State<BrowserPage> {
             value: 'cosmetic',
             checked: _cosmetic,
             child: const Text('Masquage cosmétique'),
+          ),
+          CheckedPopupMenuItem(
+            value: 'stripParams',
+            checked: _stripParams,
+            child: const Text('Nettoyer les liens (utm, fbclid…)'),
           ),
           const PopupMenuItem(value: 'history', child: Text('Historique')),
           const PopupMenuItem(value: 'favorites', child: Text('Favoris')),

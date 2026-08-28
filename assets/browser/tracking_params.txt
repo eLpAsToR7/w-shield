@@ -1,0 +1,113 @@
+# Paramètres d'URL de pistage retirés par W-Shield (un par ligne).
+# Sources : AdGuard URL Tracking, Brave query filter, uBO.
+
+# Google / Analytics / Ads
+utm_source
+utm_medium
+utm_campaign
+utm_term
+utm_content
+utm_id
+utm_name
+utm_cid
+utm_reader
+utm_referrer
+utm_social
+utm_social-type
+utm_brand
+utm_pubreferrer
+utm_swu
+gclid
+gclsrc
+dclid
+gbraid
+wbraid
+gad_source
+gad
+_ga
+_gl
+gclid_source
+srsltid
+
+# Facebook / Meta / Instagram
+fbclid
+fb_action_ids
+fb_action_types
+fb_ref
+fb_source
+igshid
+igsh
+mibextid
+
+# Microsoft / Bing
+msclkid
+
+# Twitter / X
+twclid
+
+# TikTok
+ttclid
+tt_medium
+tt_content
+
+# Mailchimp / email
+mc_cid
+mc_eid
+mkt_tok
+_hsenc
+_hsmi
+__hssc
+__hsfp
+__hstc
+hsCtaTracking
+vero_conv
+vero_id
+oly_anon_id
+oly_enc_id
+ml_subscriber
+ml_subscriber_hash
+
+# Yandex
+yclid
+ysclid
+_openstat
+
+# Adobe / Omniture
+icid
+gdfms
+gdftrk
+gdffi
+
+# Marketing divers
+piwik_campaign
+piwik_kwd
+pk_campaign
+pk_kwd
+pk_source
+pk_medium
+matomo_campaign
+matomo_kwd
+hsa_acc
+hsa_cam
+hsa_grp
+hsa_ad
+hsa_src
+hsa_tgt
+hsa_kw
+hsa_mt
+hsa_net
+hsa_ver
+wickedid
+rb_clickid
+sb_referer_host
+soc_src
+soc_trk
+cmpid
+irclickid
+irgwc
+ranMID
+ranEAID
+ranSiteID
+epik
+guce_referrer
+guce_referrer_sig
