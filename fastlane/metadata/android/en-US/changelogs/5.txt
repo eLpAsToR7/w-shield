@@ -1,0 +1,5 @@
+- Encrypted DNS (DNS-over-HTTPS, RFC 8484): Cloudflare, Quad9, AdGuard, Google, Mullvad
+- Anti-bypass: catches ~70 public resolvers and cuts their DoH/DoT/DNS-TCP channels so apps and browsers can't route around the filter
+- Custom filter lists by URL, grouped in categories; 4 more built-in lists (URLhaus, Phishing Army, IDCAC, EasyList FR)
+- Built-in browser now blocks sub-resources (ad scripts, tracking pixels, XHR) and Service Worker requests, not just page navigations
+- New "VPN — change country" mode: import your own WireGuard config (Proton VPN free, Mullvad, your VPS) to hide your IP and appear elsewhere; optional ad-blocking via the tunnel DNS
