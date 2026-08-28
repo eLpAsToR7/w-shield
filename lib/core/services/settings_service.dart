@@ -46,6 +46,7 @@ class SettingsService extends ChangeNotifier {
       await _channel.invokeMethod('setBlockIpv6', {'value': blockIpv6});
       await _channel.invokeMethod('setBlockDnsBypass', {'value': blockDnsBypass});
       await _channel.invokeMethod('setExcludedApps', {'packages': excludedApps});
+      await _channel.invokeMethod('setBlockedApps', {'packages': blockedApps});
     } on PlatformException catch (e) {
       debugPrint('sync réglages -> natif échoué: $e');
     }
@@ -119,6 +120,15 @@ class SettingsService extends ChangeNotifier {
     await _prefs.setStringList('excludedApps', v);
     await _channel
         .invokeMethod('setExcludedApps', {'packages': v}).catchError((_) {});
+    notifyListeners();
+  }
+
+  // --- Blocage Internet par application (via sinkhole DNS, expérimental) ---
+  List<String> get blockedApps => _prefs.getStringList('blockedApps') ?? [];
+  Future<void> setBlockedApps(List<String> v) async {
+    await _prefs.setStringList('blockedApps', v);
+    await _channel
+        .invokeMethod('setBlockedApps', {'packages': v}).catchError((_) {});
     notifyListeners();
   }
 

@@ -127,6 +127,17 @@ class SettingsPage extends StatelessWidget {
               MaterialPageRoute(builder: (_) => const ExcludedAppsPage()),
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.mobiledata_off),
+            title: const Text('Applications sans Internet'),
+            subtitle: Text(s.blockedApps.isEmpty
+                ? 'Aucune app bloquée'
+                : '${s.blockedApps.length} app(s) sans accès réseau'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const BlockedAppsPage()),
+            ),
+          ),
 
           const _SectionHeader('Général'),
           SwitchListTile(

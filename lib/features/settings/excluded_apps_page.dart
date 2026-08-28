@@ -3,14 +3,25 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/settings_service.dart';
 
-class ExcludedAppsPage extends StatefulWidget {
-  const ExcludedAppsPage({super.key});
+/// Sélecteur d'applications réutilisable (exclusion du filtrage / blocage Internet).
+class _AppPicker extends StatefulWidget {
+  const _AppPicker({
+    required this.title,
+    required this.hint,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String hint;
+  final List<String> Function(SettingsService) selected;
+  final void Function(SettingsService, List<String>) onChanged;
 
   @override
-  State<ExcludedAppsPage> createState() => _ExcludedAppsPageState();
+  State<_AppPicker> createState() => _AppPickerState();
 }
 
-class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
+class _AppPickerState extends State<_AppPicker> {
   List<InstalledApp>? _apps;
   bool _showSystem = false;
   String _query = '';
@@ -26,12 +37,12 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsService>();
-    final excluded = s.excludedApps.toSet();
+    final sel = widget.selected(s).toSet();
     final apps = _apps;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Applications exclues'),
+        title: Text(widget.title),
         actions: [
           IconButton(
             tooltip: 'Afficher les apps système',
@@ -69,12 +80,8 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text(
-                      'Une app cochée n\'est PAS filtrée : son trafic sort '
-                      'sans blocage. Utile pour les apps cassées par le filtrage '
-                      '(banques, apps avec certificate pinning).',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    child: Text(widget.hint,
+                        style: Theme.of(context).textTheme.bodySmall),
                   ),
                   Expanded(
                     child: ListView.builder(
@@ -82,7 +89,7 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
                       itemBuilder: (_, i) {
                         final a = visible[i];
                         return CheckboxListTile(
-                          value: excluded.contains(a.package),
+                          value: sel.contains(a.package),
                           title: Text(a.label),
                           subtitle: Text(a.package,
                               maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -90,13 +97,9 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
                               ? const Icon(Icons.android, size: 20)
                               : null,
                           onChanged: (v) {
-                            final next = <String>{...excluded};
-                            if (v == true) {
-                              next.add(a.package);
-                            } else {
-                              next.remove(a.package);
-                            }
-                            s.setExcludedApps(next.toList());
+                            final next = <String>{...sel};
+                            v == true ? next.add(a.package) : next.remove(a.package);
+                            widget.onChanged(s, next.toList());
                           },
                         );
                       },
@@ -107,4 +110,31 @@ class _ExcludedAppsPageState extends State<ExcludedAppsPage> {
             }),
     );
   }
+}
+
+class ExcludedAppsPage extends StatelessWidget {
+  const ExcludedAppsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => _AppPicker(
+        title: 'Applications exclues',
+        hint: 'Une app cochée n\'est PAS filtrée : son trafic sort sans blocage. '
+            'Utile pour les apps cassées par le filtrage (banques, certificate pinning).',
+        selected: (s) => s.excludedApps,
+        onChanged: (s, v) => s.setExcludedApps(v),
+      );
+}
+
+class BlockedAppsPage extends StatelessWidget {
+  const BlockedAppsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => _AppPicker(
+        title: 'Applications sans Internet',
+        hint: 'Expérimental. Une app cochée voit toutes ses requêtes DNS mises '
+            'en échec → plus d\'accès réseau (nom de domaine). Nécessite la '
+            'protection active. Les connexions par IP directe peuvent passer.',
+        selected: (s) => s.blockedApps,
+        onChanged: (s, v) => s.setBlockedApps(v),
+      );
 }
