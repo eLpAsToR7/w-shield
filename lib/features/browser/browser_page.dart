@@ -65,7 +65,36 @@ class _BrowserPageState extends State<BrowserPage> {
     rootBundle
         .loadString('assets/browser/cookie_zapper.js')
         .then((v) => _zapper = v);
+    _installServiceWorkerFilter();
     _addTab();
+  }
+
+  /// Beaucoup de sites modernes émettent leurs requêtes depuis un Service Worker,
+  /// qui court-circuite `shouldInterceptRequest` du WebView. On filtre donc aussi
+  /// au niveau du Service Worker (Android).
+  Future<void> _installServiceWorkerFilter() async {
+    try {
+      if (!await WebViewFeature.isFeatureSupported(
+          WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) {
+        return;
+      }
+      final sw = ServiceWorkerController.instance();
+      await sw.setServiceWorkerClient(ServiceWorkerClient(
+        shouldInterceptRequest: (request) async {
+          final host = request.url.host;
+          if (host.isNotEmpty && _filters.isHostBlocked(host)) {
+            if (_tabs.isNotEmpty) {
+              _mutate(_cur.id, (t) {
+                t.seen++;
+                t.blocked++;
+              });
+            }
+            return _blockedResponse;
+          }
+          return null;
+        },
+      ));
+    } catch (_) {/* pas de service worker sur cette WebView */}
   }
 
   @override
