@@ -60,6 +60,41 @@ class _BrowserPageState extends State<BrowserPage> {
     headers: const {},
   );
 
+  /// Scripts pub/analytics souvent appelés par la page après chargement.
+  /// On renvoie un stub inoffensif au lieu d'une réponse vide → pas d'erreur
+  /// « gtag is not a function » qui casserait le site.
+  static const _stubJs =
+      'window.dataLayer=window.dataLayer||[];'
+      'function gtag(){dataLayer.push(arguments)}'
+      'window.ga=window.ga||function(){(ga.q=ga.q||[]).push(arguments)};ga.l=+new Date;'
+      'window.adsbygoogle=window.adsbygoogle||{loaded:true,push:function(){}};'
+      'window.fbq=window.fbq||function(){(fbq.queue=fbq.queue||[]).push(arguments)};'
+      'fbq.push=fbq;fbq.loaded=true;fbq.version="2.0";fbq.queue=[];window._fbq=window.fbq;';
+
+  static final _stubResponse = WebResourceResponse(
+    contentType: 'application/javascript',
+    contentEncoding: 'utf-8',
+    data: Uint8List.fromList(_stubJs.codeUnits),
+    statusCode: 200,
+    reasonPhrase: 'Stubbed by W-Shield',
+    headers: const {},
+  );
+
+  static const _stubPatterns = [
+    'google-analytics.com/analytics.js',
+    'google-analytics.com/ga.js',
+    'googletagmanager.com/gtm.js',
+    'googletagmanager.com/gtag/js',
+    'googlesyndication.com/pagead/js/adsbygoogle.js',
+    'connect.facebook.net/en_us/fbevents.js',
+    'connect.facebook.net/signals/config',
+  ];
+
+  static bool _needsStub(WebUri url) {
+    final s = '${url.host}${url.path}'.toLowerCase();
+    return _stubPatterns.any(s.contains);
+  }
+
   FilterListRepository get _filters => context.read<FilterListRepository>();
   BrowserStore get _store => context.read<BrowserStore>();
   _Tab get _cur => _tabs[_active];
@@ -96,7 +131,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 t.blocked++;
               });
             }
-            return _blockedResponse;
+            return _needsStub(request.url) ? _stubResponse : _blockedResponse;
           }
           return null;
         },
@@ -159,7 +194,8 @@ class _BrowserPageState extends State<BrowserPage> {
       t.seen++;
       if (blocked) t.blocked++;
     });
-    return blocked ? _blockedResponse : null;
+    if (!blocked) return null;
+    return _needsStub(request.url) ? _stubResponse : _blockedResponse;
   }
 
   Future<NavigationActionPolicy> _overrideNav(
