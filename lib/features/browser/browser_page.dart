@@ -31,6 +31,8 @@ class _Tab {
   bool loading = false;
   double progress = 0;
   int blocked = 0;
+  int seen = 0; // sous-ressources vues par l'intercepteur (diagnostic)
+  String host = '';
   String _cosmeticFor = '';
 }
 
@@ -116,11 +118,12 @@ class _BrowserPageState extends State<BrowserPage> {
   ) async {
     if (request.isForMainFrame ?? false) return null; // géré par la navigation
     final host = request.url.host;
-    if (host.isNotEmpty && _filters.isHostBlocked(host)) {
-      _mutate(id, (t) => t.blocked++);
-      return _blockedResponse;
-    }
-    return null;
+    final blocked = host.isNotEmpty && _filters.isHostBlocked(host);
+    _mutate(id, (t) {
+      t.seen++;
+      if (blocked) t.blocked++;
+    });
+    return blocked ? _blockedResponse : null;
   }
 
   Future<NavigationActionPolicy> _overrideNav(
@@ -244,10 +247,10 @@ class _BrowserPageState extends State<BrowserPage> {
               },
             ),
             _TabsButton(count: _tabs.length, onTap: _openTabsSheet),
-            if (_tabs.isNotEmpty && _cur.blocked > 0)
+            if (_tabs.isNotEmpty && _cur.seen > 0)
               Chip(
                 avatar: Icon(Icons.block, size: 15, color: scheme.error),
-                label: Text('${_cur.blocked}'),
+                label: Text('${_cur.blocked} / ${_cur.seen}'),
                 visualDensity: VisualDensity.compact,
               )
             else
@@ -282,10 +285,16 @@ class _BrowserPageState extends State<BrowserPage> {
       shouldInterceptRequest: (c, request) => _intercept(t.id, request),
       onProgressChanged: (c, p) => _mutate(t.id, (x) => x.progress = p / 100),
       onLoadStart: (c, uri) {
+        final newHost = uri?.host ?? '';
         _mutate(t.id, (x) {
           x.loading = true;
-          x.blocked = 0;
-          x._cosmeticFor = '';
+          if (newHost.isNotEmpty && newHost != x.host) {
+            // vraie nouvelle page -> on remet les compteurs à zéro
+            x.host = newHost;
+            x.blocked = 0;
+            x.seen = 0;
+            x._cosmeticFor = '';
+          }
           if (uri != null) x.url = uri.toString();
         });
         if (t.id == _cur.id && uri != null) _syncUrlBar(uri.toString());
