@@ -148,7 +148,6 @@ class _BrowserPageState extends State<BrowserPage> {
     if (request.isForMainFrame ?? false) return null; // géré par la navigation
     final host = request.url.host;
     final blocked = host.isNotEmpty && _filters.isHostBlocked(host);
-    debugPrint('WSH-INTERCEPT ${blocked ? "BLOCK" : "pass "} $host');
     _mutate(id, (t) {
       t.seen++;
       if (blocked) t.blocked++;
@@ -277,10 +276,10 @@ class _BrowserPageState extends State<BrowserPage> {
               },
             ),
             _TabsButton(count: _tabs.length, onTap: _openTabsSheet),
-            if (_tabs.isNotEmpty && _cur.seen > 0)
+            if (_tabs.isNotEmpty && _cur.blocked > 0)
               Chip(
                 avatar: Icon(Icons.block, size: 15, color: scheme.error),
-                label: Text('${_cur.blocked} / ${_cur.seen}'),
+                label: Text('${_cur.blocked}'),
                 visualDensity: VisualDensity.compact,
               )
             else
