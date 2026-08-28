@@ -37,14 +37,17 @@ class FiltersPage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          if (repo.status != null)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              child: Text(repo.status!,
-                  style: Theme.of(context).textTheme.bodySmall),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            child: Text(
+              '${nf.format(repo.blockedDomainCount)} domaines bloqués · '
+              '${nf.format(repo.cosmeticRuleCount)} règles cosmétiques'
+              '${repo.status != null ? "\n${repo.status}" : ""}',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 88),
