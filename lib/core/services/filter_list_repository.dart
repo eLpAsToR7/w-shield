@@ -311,6 +311,19 @@ class FilterListRepository extends ChangeNotifier {
       return null;
     }
     if (line.startsWith('||')) {
+      // Options AdBlock ($...) : on ignore les règles qui ne sont PAS un blocage
+      // global de domaine (sinon on sur-bloque). Ex. `||ads.tld^$domain=site.com`
+      // ne doit pas bloquer ads.tld partout.
+      final dollar = line.indexOf(r'$');
+      if (dollar != -1) {
+        final opts = line.substring(dollar + 1).toLowerCase();
+        const scoping = [
+          'domain=', 'denyallow=', 'app=', 'to=', 'method=', 'header=',
+          'csp', 'redirect', 'redirect-rule', 'removeparam', 'replace',
+          'cookie', 'permissions', 'urltransform', '~third-party', '~3p',
+        ];
+        if (scoping.any(opts.contains)) return null;
+      }
       final caret = line.indexOf(RegExp(r'[\^\/\$\*]'));
       final body = line.substring(2, caret == -1 ? line.length : caret);
       return _sanitize(body);

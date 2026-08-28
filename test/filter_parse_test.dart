@@ -18,9 +18,25 @@ void main() {
           'doubleclick.net');
     });
 
-    test('règle Adblock avec options', () {
+    test('règle Adblock avec options globales -> gardée', () {
       expect(FilterListRepository.parseHostLine('||ads.example.com^\$third-party'),
           'ads.example.com');
+      expect(FilterListRepository.parseHostLine('||track.example.com^\$all'),
+          'track.example.com');
+    });
+
+    test('règle Adblock scopée ou action -> ignorée (pas de sur-blocage)', () {
+      expect(
+          FilterListRepository.parseHostLine(
+              '||ads.example.com^\$domain=victime.com'),
+          isNull);
+      expect(
+          FilterListRepository.parseHostLine('||example.com^\$removeparam=fbclid'),
+          isNull);
+      expect(FilterListRepository.parseHostLine('||example.com^\$redirect=noopjs'),
+          isNull);
+      expect(FilterListRepository.parseHostLine('||example.com^\$~third-party'),
+          isNull);
     });
 
     test('domaine brut', () {
