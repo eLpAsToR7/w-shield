@@ -3,18 +3,29 @@ without root, using a local VPN that only filters DNS queries on the device —
 no data is ever sent to a third-party server.
 
 Features:
-• DNS blocking from free lists (StevenBlack, OISD, AdGuard, EasyPrivacy)
-• Catches hardcoded public resolvers used by some apps
+• DNS blocking from free lists (StevenBlack, OISD, AdGuard, EasyPrivacy,
+  URLhaus, Phishing Army, and more), grouped in categories
+• Add your own filter lists by URL
+• Encrypted DNS (DNS-over-HTTPS, RFC 8484): Cloudflare, Quad9, AdGuard,
+  Google, Mullvad
+• Anti-bypass: catches ~70 public resolvers and blocks third-party DoH / DoT /
+  DNS-over-TCP so apps and browsers cannot route around the filter
 • Optional full IPv6 blocking (prevents DNS leaks)
-• Configurable upstream resolver (Cloudflare, Quad9, AdGuard, FDN…)
-• Per-app exclusions
-• Built-in browser: cosmetic ad hiding, automatic cookie-banner removal,
-  multiple tabs, history and bookmarks
-• Real-time request log and 24h statistics
-• Quick Settings tile, auto-start on boot
-• Background list updates, in-app updater
+• Per-app exclusions; experimental per-app internet block
+• Built-in browser: blocks ad scripts, tracking pixels and Service Worker
+  requests (not just navigations), cosmetic hiding, automatic cookie-banner
+  removal, tracking-parameter cleaning (utm, fbclid, gclid…), tabs, history,
+  bookmarks
+• VPN "change country" mode: import your own WireGuard config (Proton VPN free,
+  Mullvad, your VPS) to hide your IP and appear elsewhere, with optional
+  ad-blocking via the tunnel DNS
+• Real-time, searchable request log; 24h statistics
+• Settings backup and restore
+• Quick Settings tile, auto-start on boot, background list updates, in-app
+  updater
 
 Limits: without root, content inside other apps' HTTPS connections is not
-filtered; an app's encrypted DNS (DoH/DoT) can bypass the filter.
+filtered. In VPN mode, ad-blocking uses the tunnel's DNS rather than the
+local lists.
 
 Powered by World Konnekt Digital.

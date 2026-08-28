@@ -1,0 +1,5 @@
+- DNS chiffre (DoH) : Cloudflare, Quad9, AdGuard, Google, Mullvad
+- Anti-contournement renforce (DoH/DoT/DNS-TCP coupes vers ~70 resolveurs)
+- Listes de filtres personnalisees + categories, 4 listes en plus
+- Navigateur : blocage des sous-ressources (scripts pub, pixels, service workers)
+- Nouveau mode "VPN pays" : import de votre config WireGuard pour changer d IP/de pays
