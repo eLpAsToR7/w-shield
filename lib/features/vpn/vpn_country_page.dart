@@ -72,7 +72,9 @@ class _VpnCountryPageState extends State<VpnCountryPage> {
     final bytes = f.bytes;
     if (bytes == null) return;
     final text = utf8.decode(bytes, allowMalformed: true);
-    final name = f.name.replaceAll(RegExp(r'\.conf$', caseSensitive: false), '');
+    final name = f.name
+        .replaceAll(RegExp(r'\.(conf|txt|dat)$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\.conf$', caseSensitive: false), '');
     await _finishImport(wg, name, text);
   }
 
