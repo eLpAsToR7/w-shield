@@ -148,11 +148,16 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _addTab({String? url}) {
     final id = _nextId++;
+    var target = url ?? _kHome;
+    if (_stripParams && url != null) {
+      final u = Uri.tryParse(url);
+      if (u != null) target = (_cleaner?.clean(u) ?? u).toString();
+    }
     setState(() {
-      _tabs.add(_Tab(id)..url = url ?? _kHome);
+      _tabs.add(_Tab(id)..url = target);
       _active = _tabs.length - 1;
     });
-    _syncUrlBar(url ?? _kHome);
+    _syncUrlBar(target);
   }
 
   void _closeTab(int index) {
@@ -249,9 +254,10 @@ class _BrowserPageState extends State<BrowserPage> {
     if (input.isEmpty) return;
     final looksUrl = input.startsWith('http') ||
         (input.contains('.') && !input.contains(' '));
-    final uri = looksUrl
+    var uri = looksUrl
         ? Uri.parse(input.startsWith('http') ? input : 'https://$input')
         : Uri.parse('https://duckduckgo.com/?q=${Uri.encodeComponent(input)}');
+    if (_stripParams) uri = _cleaner?.clean(uri) ?? uri;
     _cur.controller?.loadUrl(urlRequest: URLRequest(url: WebUri.uri(uri)));
     _urlFocus.unfocus();
   }
