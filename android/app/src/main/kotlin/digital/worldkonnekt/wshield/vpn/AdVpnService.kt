@@ -145,23 +145,34 @@ class AdVpnService : VpnService() {
     private val appCache = java.util.concurrent.ConcurrentHashMap<Int, LongArray>()
 
     /** true si la requête DNS provient d'une app listée dans [blockedApps]. */
-    private fun isAppBlocked(srcPort: Int): Boolean {
+    private fun isAppBlocked(
+        srcIp: ByteArray, srcPort: Int, dstIp: ByteArray, dstPort: Int,
+    ): Boolean {
         val list = blockedApps
         if (list.isEmpty() || Build.VERSION.SDK_INT < 29) return false
         val now = System.currentTimeMillis()
         appCache[srcPort]?.let { if (now - it[1] < 2_000L) return it[0] == 1L }
         val hit = runCatching {
             val cm = connManager ?: return@runCatching false
-            val local = InetSocketAddress(InetAddress.getByName(TUN_ADDRESS), srcPort)
-            val remote = InetSocketAddress(InetAddress.getByName(TUN_DNS), 53)
+            val local = InetSocketAddress(InetAddress.getByAddress(srcIp), srcPort)
+            val remote = InetSocketAddress(InetAddress.getByAddress(dstIp), dstPort)
             val uid = cm.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
-            if (uid <= 0) return@runCatching false
-            packageManager.getPackagesForUid(uid)?.any(list::contains) ?: false
-        }.getOrDefault(false)
+            val pkgs = if (uid > 0) packageManager.getPackagesForUid(uid) else null
+            Log.d(TAG, "WSH-APPBLOCK ${ipStr(srcIp)}:$srcPort -> ${ipStr(dstIp)}:$dstPort " +
+                "uid=$uid pkgs=${pkgs?.joinToString()}")
+            pkgs?.any(list::contains) ?: false
+        }.getOrElse {
+            Log.d(TAG, "WSH-APPBLOCK échec: ${it.message}")
+            false
+        }
         if (appCache.size > 512) appCache.clear()
         appCache[srcPort] = longArrayOf(if (hit) 1L else 0L, now)
         return hit
     }
+
+    private fun ipStr(b: ByteArray) =
+        "${b[0].toInt() and 0xFF}.${b[1].toInt() and 0xFF}." +
+            "${b[2].toInt() and 0xFF}.${b[3].toInt() and 0xFF}"
 
     private val blocked = AtomicLong()
     private val allowed = AtomicLong()
@@ -247,7 +258,7 @@ class AdVpnService : VpnService() {
             upstreamProvider = { upstreamDns },
             dohProvider = { doh() },
             strictProvider = { blockDnsBypass },
-            appBlocked = { srcPort -> isAppBlocked(srcPort) },
+            appBlocked = { s, sp, d, dp -> isAppBlocked(s, sp, d, dp) },
             onResult = { domain, isBlocked ->
                 queries.incrementAndGet()
                 if (isBlocked) {

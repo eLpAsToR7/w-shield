@@ -25,7 +25,7 @@ class DnsPacketProxy(
     private val upstreamProvider: () -> String,
     private val dohProvider: () -> DohClient?,
     private val strictProvider: () -> Boolean,
-    private val appBlocked: (srcPort: Int) -> Boolean,
+    private val appBlocked: (srcIp: ByteArray, srcPort: Int, dstIp: ByteArray, dstPort: Int) -> Boolean,
     private val onResult: (domain: String, blocked: Boolean) -> Unit,
 ) {
 
@@ -62,12 +62,13 @@ class DnsPacketProxy(
         val dns = packet.copyOfRange(dnsStart, dnsStart + dnsLen)
         val qname = runCatching { DnsCodec.readQName(dns) }.getOrNull() ?: return
 
-        // App sans Internet : toutes ses résolutions échouent (sinkhole).
-        val blocked = engine.isBlocked(qname) || appBlocked(srcPort)
-        onResult(qname, blocked)
-
         val srcIp = packet.copyOfRange(12, 16)
         val dstIp = packet.copyOfRange(16, 20)
+
+        // App sans Internet : toutes ses résolutions échouent (sinkhole).
+        val blocked = engine.isBlocked(qname) ||
+            appBlocked(srcIp, srcPort, dstIp, dstPort)
+        onResult(qname, blocked)
 
         val response: ByteArray = if (blocked) {
             DnsCodec.sinkhole(dns)
