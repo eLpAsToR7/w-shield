@@ -17,7 +17,8 @@ if (hasReleaseKey) {
 
 android {
     namespace = "digital.worldkonnekt.wshield"
-    compileSdk = flutter.compileSdkVersion
+    // file_picker -> flutter_plugin_android_lifecycle exige compileSdk 36+.
+    compileSdk = maxOf(36, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
