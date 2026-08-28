@@ -24,7 +24,7 @@
 - [x] Persistance stats (`StatsStore` JSON) + histogramme 24 h dans le Dashboard
 - [x] Refresh en arrière-plan via `WorkManager` (`FilterUpdateWorker`, survit à la fermeture)
 - [x] Tuile de réglages rapides (`QuickTileService`)
-- [ ] Support des requêtes DNS en TCP/53 (rare, fallback quand réponse tronquée)
+- [x] DNS en TCP/53 : RST immédiat (force le repli UDP) — voir Phase 4
 - [ ] Cosmétique : ingérer la totalité des règles génériques EasyList (perf à valider)
 
 ## v0.3 — Navigateur intégré (cosmétique + cookies)  ✅
@@ -46,8 +46,11 @@
   `webview_flutter` → `flutter_inappwebview`. `shouldInterceptRequest` bloque scripts,
   images, pixels, XHR (pas seulement les navigations) ; `shouldOverrideUrlLoading` pour
   la page principale ; CSS de masquage via `injectCSSCode`, cookies tiers coupés.
-- [ ] **Phase 4 — Durcissement** : DNS-over-QUIC (UDP 853), TCP/53, plus d'IP de résolveurs,
-  détection de fuites.
+- [x] **Phase 4 — Durcissement** : RST immédiat sur DoT (853), DoH (443) et DNS/TCP (53)
+  vers tout résolveur capté (`Ipv4Tcp.buildRst`), au lieu d'un drop silencieux → repli
+  instantané sur l'UDP/53 filtré. Liste de résolveurs élargie (~70 IP, `PUBLIC_DNS` +
+  `DNS_BYPASS_ENDPOINTS`). RST conditionné par « Empêcher le contournement du DNS ».
+  Reste : DNS-over-QUIC (UDP 853) traité par simple drop (repli QUIC rapide côté client).
 - [ ] **Phase 5 — VPN « changer de pays » (BYOC WireGuard)** : W-Shield devient client
   WireGuard, l'utilisateur importe sa propre config (Proton VPN gratuit, Mullvad, VPS perso…),
   tunnel + filtrage pubs/DNS dans le même `VpnService`. 0 € d'infra, aucune responsabilité de

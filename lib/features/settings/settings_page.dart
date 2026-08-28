@@ -74,9 +74,10 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             title: const Text('Empêcher le contournement du DNS'),
             subtitle: const Text(
-                'Bloque les résolveurs chiffrés tiers (DoH/DoT) — Chrome, Firefox, '
-                '« DNS privé » d\'Android — pour forcer tout le DNS à passer par le '
-                'filtre. À désactiver si vous utilisez volontairement un DNS privé.'),
+                'Capture ~70 résolveurs publics et coupe leurs canaux chiffrés '
+                '(DoH 443, DoT 853, DNS/TCP) par un RST immédiat — Chrome, Firefox '
+                'et le « DNS privé » d\'Android retombent sur le filtre. '
+                'À désactiver si vous utilisez volontairement un DNS privé.'),
             value: s.blockDnsBypass,
             onChanged: (v) => s.blockDnsBypass = v,
           ),

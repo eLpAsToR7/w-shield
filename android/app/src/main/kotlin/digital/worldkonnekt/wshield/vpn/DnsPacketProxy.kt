@@ -24,6 +24,7 @@ class DnsPacketProxy(
     private val protect: (DatagramSocket) -> Boolean,
     private val upstreamProvider: () -> String,
     private val dohProvider: () -> DohClient?,
+    private val strictProvider: () -> Boolean,
     private val onResult: (domain: String, blocked: Boolean) -> Unit,
 ) {
 
@@ -32,7 +33,21 @@ class DnsPacketProxy(
         if (length < 28) return
         if ((packet[0].toInt() ushr 4 and 0xF) != 4) return           // IPv4 seulement
         val ihl = (packet[0].toInt() and 0xF) * 4
-        if (packet[9].toInt() and 0xFF != PROTO_UDP) return
+        val proto = packet[9].toInt() and 0xFF
+
+        // Tout paquet reçu ici vise le DNS virtuel ou une IP de résolveur captée.
+        // Un segment TCP => tentative de DNS-over-TLS (853), DoH (443) ou DNS/TCP
+        // (53). On répond RST : l'app bascule aussitôt sur l'UDP/53 clair filtré.
+        if (proto == PROTO_TCP) {
+            if (strictProvider() && length >= ihl + 4) {
+                val dp = readU16(packet, ihl + 2)
+                if (dp == 53 || dp == 443 || dp == 853) {
+                    Ipv4Tcp.buildRst(packet, length)?.let { tunOut.write(it) }
+                }
+            }
+            return
+        }
+        if (proto != PROTO_UDP) return
 
         val udpStart = ihl
         val srcPort = readU16(packet, udpStart)
@@ -97,6 +112,7 @@ class DnsPacketProxy(
 
     companion object {
         const val PROTO_UDP = 17
+        const val PROTO_TCP = 6
 
         /** 10.111.0.2 en octets â€” le DNS virtuel annoncÃ© aux apps. */
         private val TUN_DNS_BYTES = byteArrayOf(10, 111, 0, 2)

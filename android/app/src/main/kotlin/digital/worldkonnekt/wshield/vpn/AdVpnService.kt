@@ -61,6 +61,14 @@ class AdVpnService : VpnService() {
             "208.67.222.222", "208.67.220.220", // OpenDNS
             "94.140.14.14", "94.140.15.15",     // AdGuard
             "76.76.2.0", "76.76.10.0",          // Control D
+            "75.75.75.75", "75.75.76.76",       // Comcast
+            "64.6.64.6", "64.6.65.6",           // Verisign / Neustar
+            "156.154.70.1", "156.154.71.1",     // UltraDNS
+            "4.2.2.1", "4.2.2.2",               // Level3
+            "77.88.8.8", "77.88.8.1",           // Yandex
+            "84.200.69.80", "84.200.70.40",     // DNS.WATCH
+            "74.82.42.42",                      // Hurricane Electric
+            "8.26.56.26", "8.20.247.20",        // Comodo Secure DNS
         )
 
         /**
@@ -72,16 +80,21 @@ class AdVpnService : VpnService() {
         private val DNS_BYPASS_ENDPOINTS = listOf(
             "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3",     // Cloudflare familles
             "94.140.14.15", "94.140.15.16",                 // AdGuard famille / non-filtrant
+            "94.140.14.140", "94.140.14.141",               // AdGuard non-filtrant
             "9.9.9.10", "9.9.9.11", "149.112.112.10",       // Quad9 variantes
             "45.90.28.0", "45.90.30.0",                     // NextDNS
             "194.242.2.2", "194.242.2.3", "194.242.2.4",    // Mullvad
             "185.228.168.9", "185.228.169.9",               // CleanBrowsing
-            "76.76.2.1", "76.76.10.1",                      // Control D
+            "185.228.168.168", "185.228.169.168",           // CleanBrowsing famille
+            "76.76.2.1", "76.76.10.1", "76.76.2.2",         // Control D
             "208.67.222.123", "208.67.220.123",             // OpenDNS FamilyShield
             "193.110.81.0", "185.253.5.0",                  // dns0.eu
+            "193.110.81.9", "185.253.5.9",                  // dns0.eu ZERO
             "146.112.41.2",                                 // OpenDNS DoH
-            "45.11.45.11", "76.76.19.19",                   // Control D / autres
+            "45.11.45.11", "76.76.19.19",                   // Control D / Alternate DNS
             "8.8.8.8", "8.8.4.4",                           // dns.google (DoH/DoT)
+            "216.239.32.10", "216.239.34.10",               // dns.google (autres)
+            "45.90.28.1", "45.90.30.1",                     // NextDNS Linode
         )
 
         @Volatile var isRunning = false
@@ -204,6 +217,7 @@ class AdVpnService : VpnService() {
             protect = { s -> protect(s) },
             upstreamProvider = { upstreamDns },
             dohProvider = { doh() },
+            strictProvider = { blockDnsBypass },
             onResult = { domain, isBlocked ->
                 queries.incrementAndGet()
                 if (isBlocked) {
