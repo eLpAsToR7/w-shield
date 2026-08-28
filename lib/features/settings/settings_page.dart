@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/services/backup_service.dart';
 import '../../core/services/settings_service.dart';
 import '../../core/services/update_service.dart';
 import '../../core/services/wireguard_service.dart';
@@ -140,6 +142,9 @@ class SettingsPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pickInterval(context, s),
           ),
+
+          const _SectionHeader('Sauvegarde'),
+          const _BackupTiles(),
 
           const _SectionHeader('À propos'),
           const _UpdateTile(),
@@ -358,6 +363,106 @@ class _UpdateTileState extends State<_UpdateTile> {
       subtitle: Text('Version installée : $_version'),
       onTap: _checking ? null : _check,
     );
+  }
+}
+
+class _BackupTiles extends StatelessWidget {
+  const _BackupTiles();
+
+  Future<void> _export(BuildContext context) async {
+    try {
+      final path = await BackupService().exportToFile();
+      final json = await BackupService().exportJson();
+      await Clipboard.setData(ClipboardData(text: json));
+      if (!context.mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Sauvegarde créée'),
+          content: Text(
+              'Copiée dans le presse-papier et enregistrée :\n\n$path\n\n'
+              '(les configs WireGuard ne sont pas incluses)'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Échec : $e')));
+      }
+    }
+  }
+
+  Future<void> _import(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Restaurer des réglages'),
+        content: TextField(
+          controller: ctrl,
+          minLines: 5,
+          maxLines: 12,
+          decoration: const InputDecoration(
+            hintText: 'Colle ici le JSON de sauvegarde',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restaurer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final err = await BackupService().importJson(ctrl.text);
+    if (!context.mounted) return;
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    await context.read<SettingsService>().syncAllToNative();
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Réglages restaurés'),
+        content: const Text(
+            'Redémarre W-Shield pour que tout soit pris en compte '
+            '(listes, exceptions, exclusions).'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      ListTile(
+        leading: const Icon(Icons.save_alt),
+        title: const Text('Exporter les réglages'),
+        subtitle: const Text('Fichier JSON + presse-papier (sans les VPN)'),
+        onTap: () => _export(context),
+      ),
+      ListTile(
+        leading: const Icon(Icons.restore),
+        title: const Text('Restaurer des réglages'),
+        subtitle: const Text('Depuis un JSON collé'),
+        onTap: () => _import(context),
+      ),
+    ]);
   }
 }
 
