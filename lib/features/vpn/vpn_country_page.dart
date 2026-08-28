@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -17,11 +18,20 @@ class VpnCountryPage extends StatefulWidget {
 class _VpnCountryPageState extends State<VpnCountryPage> {
   String? _ipLine;
   bool _checkingIp = false;
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
-    context.read<WireGuardService>().refreshStatus();
+    final wg = context.read<WireGuardService>();
+    wg.refreshStatus();
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => wg.refreshStatus());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
 
   String _fmt(int bytes) {
@@ -139,6 +149,17 @@ class _VpnCountryPageState extends State<VpnCountryPage> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+
+          if (!st.up && st.error != null && st.error!.isNotEmpty)
+            Card(
+              margin: const EdgeInsets.all(12),
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: ListTile(
+                leading: const Icon(Icons.error_outline),
+                title: const Text('Dernière tentative échouée'),
+                subtitle: Text(st.error!),
+              ),
+            ),
 
           if (st.up)
             Card(
