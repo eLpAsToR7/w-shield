@@ -93,7 +93,6 @@ class AdVpnService : VpnService() {
             "146.112.41.2",                                 // OpenDNS DoH
             "45.11.45.11", "76.76.19.19",                   // Control D / Alternate DNS
             "8.8.8.8", "8.8.4.4",                           // dns.google (DoH/DoT)
-            "216.239.32.10", "216.239.34.10",               // dns.google (autres)
             "45.90.28.1", "45.90.30.1",                     // NextDNS Linode
         )
 
