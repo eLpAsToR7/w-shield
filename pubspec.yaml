@@ -1,7 +1,7 @@
 name: adsblocker
 description: W-Shield — bloqueur de pubs, trackers et spam (VPN local, sans root).
 publish_to: "none"
-version: 0.5.0+5
+version: 0.6.0+6
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

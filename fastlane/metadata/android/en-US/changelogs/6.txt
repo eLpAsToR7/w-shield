@@ -1,0 +1,7 @@
+- Built-in browser: cleans tracking parameters from links (utm, fbclid, gclid, …)
+- Built-in browser: returns harmless stubs for blocked analytics scripts (GA, GTM, AdSense, Meta Pixel) so pages don't break
+- Filter engine: scoped AdBlock rules ($domain=, $redirect, …) no longer over-block a whole domain
+- Request log: search by domain, copy visible lines, tap a row to always allow / always block
+- Settings backup and restore (JSON)
+- Per-app internet block (experimental): block a chosen app's network access via DNS
+- VPN mode: status card on the dashboard, live status on the VPN page

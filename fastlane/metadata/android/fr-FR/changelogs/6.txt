@@ -1,0 +1,7 @@
+- Navigateur : nettoie les paramètres de pistage des liens (utm, fbclid, gclid…)
+- Navigateur : renvoie un stub inoffensif pour les scripts analytics bloqués (GA, GTM, AdSense, Meta Pixel) pour ne pas casser les pages
+- Moteur de filtres : les règles AdBlock scopées ($domain=, $redirect…) ne bloquent plus tout un domaine par erreur
+- Journal : recherche par domaine, copie des lignes, appui = toujours autoriser / toujours bloquer
+- Sauvegarde et restauration des réglages (JSON)
+- Blocage Internet par application (expérimental) : coupe le réseau d'une app via le DNS
+- Mode VPN : carte de statut sur l'accueil, statut en direct sur la page VPN
