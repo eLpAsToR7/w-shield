@@ -51,10 +51,17 @@
   instantané sur l'UDP/53 filtré. Liste de résolveurs élargie (~70 IP, `PUBLIC_DNS` +
   `DNS_BYPASS_ENDPOINTS`). RST conditionné par « Empêcher le contournement du DNS ».
   Reste : DNS-over-QUIC (UDP 853) traité par simple drop (repli QUIC rapide côté client).
-- [ ] **Phase 5 — VPN « changer de pays » (BYOC WireGuard)** : W-Shield devient client
-  WireGuard, l'utilisateur importe sa propre config (Proton VPN gratuit, Mullvad, VPS perso…),
-  tunnel + filtrage pubs/DNS dans le même `VpnService`. 0 € d'infra, aucune responsabilité de
-  nœud de sortie. Lib `wireguard-android` (userspace `wireguard-go`) → passage en GPLv2.
+- **Phase 5 — VPN « changer de pays » (BYOC WireGuard)** : W-Shield devient client
+  WireGuard, l'utilisateur importe sa propre config (Proton VPN gratuit, Mullvad, VPS perso…).
+  0 € d'infra, aucune responsabilité de nœud de sortie. Lib `com.wireguard.android:tunnel`
+  (Apache-2.0) + `wireguard-go` (MIT) → **pas de changement de licence**.
+  - [x] 5.1 — plomberie : `WgManager.kt` (GoBackend), pont MethodChannel
+    (`wgValidate/wgConnect/wgDisconnect/wgStatus`), consentement VPN partagé,
+    exclusion mutuelle avec `AdVpnService`.
+  - [x] 5.2 — UI : `VpnCountryPage` (import `.conf` fichier + collage, liste de configs,
+    connexion/déconnexion, stats rx/tx, « Vérifier mon IP », toggle DNS filtrant).
+  - [ ] 5.3 — polish : bascule fluide depuis le Dashboard, notification dédiée,
+    reconnexion au boot, détection de coupure.
 
 ## v0.4 — Filtrage de contenu (proxy HTTP/S) — optionnel, avancé, NON commencé
 - [ ] Proxy local transparent (redirection tun → 127.0.0.1:port)

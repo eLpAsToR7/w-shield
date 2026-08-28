@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/vpn_controller.dart';
 import 'core/services/filter_list_repository.dart';
 import 'core/services/settings_service.dart';
+import 'core/services/wireguard_service.dart';
 import 'features/browser/browser_store.dart';
 import 'features/dashboard/dashboard_page.dart';
 import 'features/browser/browser_page.dart';
@@ -16,12 +17,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await SettingsService.load();
   final browserStore = await BrowserStore.load();
+  final wireguard = await WireGuardService.load();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: browserStore),
+        ChangeNotifierProvider.value(value: wireguard),
         ChangeNotifierProvider(create: (_) => VpnController()..init()),
         ChangeNotifierProvider(create: (_) => FilterListRepository()..init()),
       ],

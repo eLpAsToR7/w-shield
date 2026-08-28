@@ -54,6 +54,10 @@
             </intent-filter>
         </service>
 
+        <!-- Le service VPN WireGuard (com.wireguard.android.backend.GoBackend$VpnService)
+             est déclaré par la lib `com.wireguard.android:tunnel` et fusionné ici.
+             Exclusif avec AdVpnService : un seul VpnService actif à la fois. -->
+
         <!-- Tuile Réglages rapides -->
         <service
             android:name=".QuickTileService"

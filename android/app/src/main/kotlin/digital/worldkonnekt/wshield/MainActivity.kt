@@ -8,6 +8,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.annotation.NonNull
 import digital.worldkonnekt.wshield.vpn.AdVpnService
+import digital.worldkonnekt.wshield.vpn.WgManager
 import digital.worldkonnekt.wshield.work.FilterUpdateWorker
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,8 +24,11 @@ class MainActivity : FlutterActivity() {
     private val METHOD_CHANNEL = "adsblocker/vpn"
     private val EVENT_CHANNEL = "adsblocker/vpn_events"
     private val VPN_REQUEST_CODE = 0x0F17
+    private val WG_REQUEST_CODE = 0x0F18
 
     private var pendingStart = false
+    private var pendingWgText: String? = null
+    private var pendingWgFilter = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,6 +133,34 @@ class MainActivity : FlutterActivity() {
 
                     "getInstalledApps" -> result.success(installedApps())
 
+                    // --- Mode « VPN pays » (WireGuard) ---
+                    "wgValidate" ->
+                        result.success(WgManager.validate(call.argument<String>("text") ?: ""))
+
+                    "wgConnect" -> {
+                        pendingWgText = call.argument<String>("text")
+                        pendingWgFilter = call.argument<Boolean>("filterDns") ?: true
+                        // Exclusion mutuelle : on coupe le filtre DNS local d'abord.
+                        startService(
+                            Intent(this, AdVpnService::class.java)
+                                .setAction(AdVpnService.ACTION_STOP)
+                        )
+                        val prepare = VpnService.prepare(this)
+                        if (prepare != null) {
+                            startActivityForResult(prepare, WG_REQUEST_CODE)
+                        } else {
+                            doWgConnect()
+                        }
+                        result.success(null)
+                    }
+
+                    "wgDisconnect" -> {
+                        WgManager.disconnect(this)
+                        result.success(null)
+                    }
+
+                    "wgStatus" -> result.success(WgManager.status(this))
+
                     "getStats" -> {
                         val s = StatsStore.get(this)
                         result.success(
@@ -147,9 +179,21 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun startVpn() {
+        // Exclusion mutuelle : on coupe le tunnel WireGuard d'abord.
+        WgManager.disconnect(this)
         startService(
             Intent(this, AdVpnService::class.java).setAction(AdVpnService.ACTION_START)
         )
+    }
+
+    private fun doWgConnect() {
+        val text = pendingWgText ?: return
+        val filter = pendingWgFilter
+        pendingWgText = null
+        Thread {
+            val err = WgManager.connect(applicationContext, text, filter)
+            if (err != null) VpnBus.emitError("WireGuard : $err")
+        }.start()
     }
 
     /** Apps lanÃ§ables par l'utilisateur, triÃ©es par nom. */
@@ -179,6 +223,14 @@ class MainActivity : FlutterActivity() {
             } else {
                 VpnBus.emitError("Consentement VPN refusÃ©")
                 VpnBus.emitState("off")
+            }
+        }
+        if (requestCode == WG_REQUEST_CODE) {
+            if (resultCode == Activity.RESULT_OK) {
+                doWgConnect()
+            } else {
+                pendingWgText = null
+                VpnBus.emitError("Consentement VPN refusé")
             }
         }
     }

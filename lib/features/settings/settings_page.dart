@@ -5,8 +5,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/services/settings_service.dart';
 import '../../core/services/update_service.dart';
+import '../../core/services/wireguard_service.dart';
 import '../../core/vpn_controller.dart';
 import '../allowlist/allowlist_page.dart';
+import '../vpn/vpn_country_page.dart';
 import 'excluded_apps_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -81,6 +83,25 @@ class SettingsPage extends StatelessWidget {
             value: s.blockDnsBypass,
             onChanged: (v) => s.blockDnsBypass = v,
           ),
+
+          const _SectionHeader('VPN'),
+          Builder(builder: (context) {
+            final wg = context.watch<WireGuardService>();
+            return ListTile(
+              leading: Icon(wg.status.up ? Icons.vpn_lock : Icons.public,
+                  color: wg.status.up
+                      ? Theme.of(context).colorScheme.primary
+                      : null),
+              title: const Text('Changer de pays (WireGuard)'),
+              subtitle: Text(wg.status.up
+                  ? 'Connecté — ${wg.activeName ?? ""}'
+                  : 'Masquer l\'IP, apparaître ailleurs. Config à fournir.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const VpnCountryPage()),
+              ),
+            );
+          }),
 
           const _SectionHeader('Exceptions'),
           ListTile(
