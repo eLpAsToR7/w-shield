@@ -26,19 +26,22 @@ object WgManager {
     var lastError: String? = null
         private set
 
+    // État qu'on connaît de façon sûre : `setState(UP)` a réussi et pas de `disconnect` depuis.
+    @Volatile
+    private var intendedUp = false
+
     private class WsTunnel : Tunnel {
-        @Volatile
-        var state: Tunnel.State = Tunnel.State.DOWN
         override fun getName() = "wshield"
-        override fun onStateChange(newState: Tunnel.State) {
-            state = newState
-        }
+        override fun onStateChange(newState: Tunnel.State) {}
     }
 
     private fun backend(ctx: Context): GoBackend =
         backend ?: GoBackend(ctx.applicationContext).also { backend = it }
 
-    fun isUp(): Boolean = tunnel.state == Tunnel.State.UP
+    /** Source fiable : l'état rapporté par le backend, sinon notre intention. */
+    fun isUp(ctx: Context): Boolean = runCatching {
+        backend(ctx).getState(tunnel) == Tunnel.State.UP
+    }.getOrDefault(intendedUp)
 
     /** Valide une config `.conf`. @return null si OK, sinon le message d'erreur. */
     fun validate(text: String): String? = try {
@@ -53,23 +56,27 @@ object WgManager {
         val raw = if (filterDns) injectDns(text, FILTER_DNS) else text
         val cfg = Config.parse(BufferedReader(StringReader(raw)))
         backend(ctx).setState(tunnel, Tunnel.State.UP, cfg)
+        intendedUp = true
         lastError = null
         null
     } catch (e: Exception) {
+        intendedUp = false
         lastError = e.message
         e.message ?: "Échec de la connexion WireGuard"
     }
 
     fun disconnect(ctx: Context) {
+        intendedUp = false
         runCatching { backend(ctx).setState(tunnel, Tunnel.State.DOWN, null) }
     }
 
     fun status(ctx: Context): Map<String, Any?> {
-        val stats = if (isUp()) {
+        val up = isUp(ctx)
+        val stats = if (up) {
             runCatching { backend(ctx).getStatistics(tunnel) }.getOrNull()
         } else null
         return mapOf(
-            "up" to isUp(),
+            "up" to up,
             "rx" to (stats?.totalRx() ?: 0L),
             "tx" to (stats?.totalTx() ?: 0L),
             "error" to lastError,
