@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/wireguard_service.dart';
 import '../../core/vpn_controller.dart';
+import '../vpn/vpn_country_page.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -84,7 +86,9 @@ class DashboardPage extends StatelessWidget {
                 minHeight: 8,
                 borderRadius: BorderRadius.circular(4),
               ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
+            const _VpnModeCard(),
+            const SizedBox(height: 8),
             const _History24h(),
             const SizedBox(height: 24),
             Text(
@@ -127,6 +131,58 @@ class _StatCard extends StatelessWidget {
               Text(label, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte affichée quand le mode « VPN pays » (WireGuard) est actif.
+class _VpnModeCard extends StatefulWidget {
+  const _VpnModeCard();
+  @override
+  State<_VpnModeCard> createState() => _VpnModeCardState();
+}
+
+class _VpnModeCardState extends State<_VpnModeCard> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    final wg = context.read<WireGuardService>();
+    wg.refreshStatus();
+    _t = Timer.periodic(const Duration(seconds: 3), (_) => wg.refreshStatus());
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  String _fmt(int b) => b < 1024 * 1024
+      ? '${(b / 1024).toStringAsFixed(0)} Ko'
+      : '${(b / 1024 / 1024).toStringAsFixed(1)} Mo';
+
+  @override
+  Widget build(BuildContext context) {
+    final wg = context.watch<WireGuardService>();
+    if (!wg.status.up) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.tertiaryContainer,
+      child: ListTile(
+        leading: Icon(Icons.vpn_lock, color: scheme.onTertiaryContainer),
+        title: Text('VPN pays — ${wg.activeName ?? ""}'),
+        subtitle: Text(
+            'Bouclier en pause · ↓ ${_fmt(wg.status.rx)}  ↑ ${_fmt(wg.status.tx)}'),
+        trailing: TextButton(
+          onPressed: wg.disconnect,
+          child: const Text('Couper'),
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const VpnCountryPage()),
         ),
       ),
     );
