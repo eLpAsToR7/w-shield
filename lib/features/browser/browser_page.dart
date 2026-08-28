@@ -148,6 +148,7 @@ class _BrowserPageState extends State<BrowserPage> {
     if (request.isForMainFrame ?? false) return null; // géré par la navigation
     final host = request.url.host;
     final blocked = host.isNotEmpty && _filters.isHostBlocked(host);
+    debugPrint('WSH-INTERCEPT ${blocked ? "BLOCK" : "pass "} $host');
     _mutate(id, (t) {
       t.seen++;
       if (blocked) t.blocked++;
