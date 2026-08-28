@@ -71,10 +71,10 @@
     sont plus réduites à un blocage global (sur-blocage).
   - [x] Journal filtrable + actions par domaine (autoriser/bloquer d'un tap, copie).
   - [x] Sauvegarde / restauration des réglages (`BackupService`, JSON).
-  - [x] **Bloqueur d'app par DNS** (expérimental) : `blockedApps`,
-    `getConnectionOwnerUid` pour attribuer chaque requête DNS à son app,
-    sinkhole si l'app est bloquée. Fail-safe (échec d'attribution = non bloqué).
-    **À vérifier sur appareil.**
+  - [x] **Bloqueur d'app par DNS** : `blockedApps`, `getConnectionOwnerUid`
+    (5-tuple réel) pour attribuer chaque requête DNS à son app, sinkhole si
+    l'app est bloquée. Fail-safe. **Testé OK sur SM-P613** (Coursera, Cursa).
+    Limite : une app à DNS chiffré interne passe quand même.
   - [ ] Pare-feu par app complet (nécessite un forwarding userspace TCP/UDP — gros).
   - [ ] Filtrage HTTPS / MITM (écarté, fragile).
 

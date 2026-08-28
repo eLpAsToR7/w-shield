@@ -158,21 +158,12 @@ class AdVpnService : VpnService() {
             val remote = InetSocketAddress(InetAddress.getByAddress(dstIp), dstPort)
             val uid = cm.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
             val pkgs = if (uid > 0) packageManager.getPackagesForUid(uid) else null
-            Log.d(TAG, "WSH-APPBLOCK ${ipStr(srcIp)}:$srcPort -> ${ipStr(dstIp)}:$dstPort " +
-                "uid=$uid pkgs=${pkgs?.joinToString()}")
             pkgs?.any(list::contains) ?: false
-        }.getOrElse {
-            Log.d(TAG, "WSH-APPBLOCK échec: ${it.message}")
-            false
-        }
+        }.getOrDefault(false)
         if (appCache.size > 512) appCache.clear()
         appCache[srcPort] = longArrayOf(if (hit) 1L else 0L, now)
         return hit
     }
-
-    private fun ipStr(b: ByteArray) =
-        "${b[0].toInt() and 0xFF}.${b[1].toInt() and 0xFF}." +
-            "${b[2].toInt() and 0xFF}.${b[3].toInt() and 0xFF}"
 
     private val blocked = AtomicLong()
     private val allowed = AtomicLong()
