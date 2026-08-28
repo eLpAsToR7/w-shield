@@ -131,6 +131,12 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
+                    "setBlockedApps" -> {
+                        AdVpnService.blockedApps =
+                            call.argument<List<String>>("packages") ?: emptyList()
+                        result.success(null)
+                    }
+
                     "getInstalledApps" -> result.success(installedApps())
 
                     // --- Mode « VPN pays » (WireGuard) ---

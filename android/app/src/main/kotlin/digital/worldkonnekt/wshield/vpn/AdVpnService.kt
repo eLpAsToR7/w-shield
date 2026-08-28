@@ -7,10 +7,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import android.util.Log
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import digital.worldkonnekt.wshield.MainActivity
 import digital.worldkonnekt.wshield.VpnBus
 import digital.worldkonnekt.wshield.filter.BlocklistEngine
@@ -104,6 +108,7 @@ class AdVpnService : VpnService() {
         @Volatile var blockIpv6 = true
         @Volatile var blockDnsBypass = true    // route aussi les endpoints DoH/DoT tiers
         @Volatile var excludedApps: List<String> = emptyList()
+        @Volatile var blockedApps: List<String> = emptyList()  // apps sans Internet
 
         private val engine = BlocklistEngine()
 
@@ -132,6 +137,31 @@ class AdVpnService : VpnService() {
     }
     private val writeLock = Any()
     @Volatile private var stopping = false
+
+    // --- Bloqueur d'app (expérimental) : attribue une requête DNS à son app ---
+    private val connManager by lazy { getSystemService(ConnectivityManager::class.java) }
+    // Cache court port -> (bloqué, horodatage). TTL 2 s pour absorber les rafales
+    // d'une même socket sans mal-attribuer un port réutilisé.
+    private val appCache = java.util.concurrent.ConcurrentHashMap<Int, LongArray>()
+
+    /** true si la requête DNS provient d'une app listée dans [blockedApps]. */
+    private fun isAppBlocked(srcPort: Int): Boolean {
+        val list = blockedApps
+        if (list.isEmpty() || Build.VERSION.SDK_INT < 29) return false
+        val now = System.currentTimeMillis()
+        appCache[srcPort]?.let { if (now - it[1] < 2_000L) return it[0] == 1L }
+        val hit = runCatching {
+            val cm = connManager ?: return@runCatching false
+            val local = InetSocketAddress(InetAddress.getByName(TUN_ADDRESS), srcPort)
+            val remote = InetSocketAddress(InetAddress.getByName(TUN_DNS), 53)
+            val uid = cm.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
+            if (uid <= 0) return@runCatching false
+            packageManager.getPackagesForUid(uid)?.any(list::contains) ?: false
+        }.getOrDefault(false)
+        if (appCache.size > 512) appCache.clear()
+        appCache[srcPort] = longArrayOf(if (hit) 1L else 0L, now)
+        return hit
+    }
 
     private val blocked = AtomicLong()
     private val allowed = AtomicLong()
@@ -217,6 +247,7 @@ class AdVpnService : VpnService() {
             upstreamProvider = { upstreamDns },
             dohProvider = { doh() },
             strictProvider = { blockDnsBypass },
+            appBlocked = { srcPort -> isAppBlocked(srcPort) },
             onResult = { domain, isBlocked ->
                 queries.incrementAndGet()
                 if (isBlocked) {

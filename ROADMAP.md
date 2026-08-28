@@ -60,8 +60,23 @@
     exclusion mutuelle avec `AdVpnService`.
   - [x] 5.2 — UI : `VpnCountryPage` (import `.conf` fichier + collage, liste de configs,
     connexion/déconnexion, stats rx/tx, « Vérifier mon IP », toggle DNS filtrant).
-  - [ ] 5.3 — polish : bascule fluide depuis le Dashboard, notification dédiée,
-    reconnexion au boot, détection de coupure.
+  - [~] 5.3 — polish : carte VPN sur le Dashboard (fait). Reste : notification
+    dédiée, reconnexion au boot, détection de coupure.
+
+- **Phase 6 — combler l'écart avec RethinkDNS / NetGuard**
+  - [x] Nettoyage des paramètres de pistage dans le navigateur (`UrlCleaner`,
+    `assets/browser/tracking_params.txt`) + toggle.
+  - [x] Stubs anti-casse (GA, GTM, AdSense, Meta Pixel) au lieu d'une réponse vide.
+  - [x] Correctif : les règles AdBlock scopées (`$domain=`, `$redirect`…) ne
+    sont plus réduites à un blocage global (sur-blocage).
+  - [x] Journal filtrable + actions par domaine (autoriser/bloquer d'un tap, copie).
+  - [x] Sauvegarde / restauration des réglages (`BackupService`, JSON).
+  - [x] **Bloqueur d'app par DNS** (expérimental) : `blockedApps`,
+    `getConnectionOwnerUid` pour attribuer chaque requête DNS à son app,
+    sinkhole si l'app est bloquée. Fail-safe (échec d'attribution = non bloqué).
+    **À vérifier sur appareil.**
+  - [ ] Pare-feu par app complet (nécessite un forwarding userspace TCP/UDP — gros).
+  - [ ] Filtrage HTTPS / MITM (écarté, fragile).
 
 ## v0.4 — Filtrage de contenu (proxy HTTP/S) — optionnel, avancé, NON commencé
 - [ ] Proxy local transparent (redirection tun → 127.0.0.1:port)
